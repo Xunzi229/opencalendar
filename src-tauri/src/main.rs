@@ -33,6 +33,10 @@ const POPUP_CORNER_RADIUS: f64 = 28.0;
 const CALENDAR_TASKBAR_GAP: f64 = 1.0;
 const DEFAULT_WINDOW_WIDTH: i32 = 420;
 const DEFAULT_WINDOW_HEIGHT: i32 = 540;
+const CALENDAR_MIN_WIDTH: f64 = 380.0;
+const CALENDAR_MIN_HEIGHT: f64 = 360.0;
+// Horizontal drag stops at 1.5 times the default width. Height follows the content.
+const CALENDAR_MAX_WIDTH_RATIO: f64 = 1.5;
 const SETTINGS_WINDOW_WIDTH: i32 = 580;
 const SETTINGS_WINDOW_HEIGHT: i32 = 460;
 const FOCUS_HIDE_DELAY_MILLIS: u64 = 350;
@@ -170,7 +174,11 @@ fn close_current_window(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn report_calendar_size(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
-  let requested = (width.max(380.0), height.max(360.0));
+  let max_width = DEFAULT_WINDOW_WIDTH as f64 * CALENDAR_MAX_WIDTH_RATIO;
+  let requested = (
+    width.clamp(CALENDAR_MIN_WIDTH, max_width),
+    height.max(CALENDAR_MIN_HEIGHT),
+  );
   let state = window.state::<Arc<AppState>>();
   *state.calendar_size.lock().map_err(|error| error.to_string())? = requested;
   position_popup_window(&window, requested).map_err(|error| error.to_string())
@@ -664,6 +672,17 @@ fn position_popup_window(window: &WebviewWindow, requested: (f64, f64)) -> tauri
   position_window_bottom_right(window, requested)
 }
 
+fn lock_calendar_height(window: &WebviewWindow, size: (f64, f64)) -> tauri::Result<()> {
+  let min_width = CALENDAR_MIN_WIDTH.min(size.0);
+  let max_width = (DEFAULT_WINDOW_WIDTH as f64 * CALENDAR_MAX_WIDTH_RATIO).max(size.0);
+  let min_size = Size::Logical(LogicalSize::new(min_width, size.1));
+  let max_size = Size::Logical(LogicalSize::new(max_width, size.1));
+  // Same min and max height removes the vertical resize edges.
+  window.set_min_size(Some(min_size))?;
+  window.set_max_size(Some(max_size))?;
+  Ok(())
+}
+
 fn fit_window(
   window: &WebviewWindow,
   work: (f64, f64),
@@ -671,6 +690,9 @@ fn fit_window(
   gap: f64,
 ) -> tauri::Result<(f64, f64)> {
   let size = tray_position::fit_size(requested, work, gap);
+  if window.label() == "main" {
+    lock_calendar_height(window, size)?;
+  }
   let logical = LogicalSize::new(size.0, size.1);
   if window.outer_size()? != logical.to_physical::<u32>(window.scale_factor()?) {
     window.set_size(Size::Logical(logical))?;
@@ -836,6 +858,9 @@ fn record_main_window_hidden_at(app: &AppHandle) {
 
 fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<()> {
   let Some(monitor) = window.primary_monitor().ok().flatten() else {
+    if window.label() == "main" {
+      lock_calendar_height(window, requested)?;
+    }
     return window.set_size(LogicalSize::new(requested.0, requested.1));
   };
 
