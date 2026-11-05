@@ -34,6 +34,18 @@ function storage() {
 }
 const response = (value) => ({ ok: true, json: async () => value })
 
+test('仓库放假配置可解析且包含 2027 年调休', async () => {
+  const published = JSON.parse(
+    await readFile(new URL('../holidays.json', import.meta.url), 'utf8'),
+  )
+  const year = parseHolidayFeed(published)[2027]
+  assert.equal(year.length, 7)
+  const spring = year.find((range) => range.key === 'spring-festival')
+  assert.deepEqual(spring.workdays, ['2027-01-31', '2027-02-14'])
+  const national = year.find((range) => range.key === 'national-day')
+  assert.deepEqual(national.workdays, ['2027-09-26', '2027-10-09'])
+})
+
 test('解析放假区间、补班日期与政府通知链接', () => {
   const range = parseHolidayFeed(feed)[2026][0]
   assert.equal(range.key, 'new-year')

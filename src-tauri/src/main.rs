@@ -170,10 +170,10 @@ fn close_current_window(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn report_calendar_size(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
+  let requested = (width.max(380.0), height.max(360.0));
   let state = window.state::<Arc<AppState>>();
-  *state.calendar_size.lock().map_err(|error| error.to_string())? =
-    (width.max(380.0), height.max(360.0));
-  position_main_window(&window).map_err(|error| error.to_string())
+  *state.calendar_size.lock().map_err(|error| error.to_string())? = requested;
+  position_popup_window(&window, requested).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -461,7 +461,8 @@ fn show_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
       *took_focus = false;
     }
 
-    let _ = position_main_window(&window);
+    let requested = *app.state::<Arc<AppState>>().calendar_size.lock().unwrap();
+    let _ = position_popup_window(&window, requested);
     update_date_icon(app);
     let _ = window.show();
     // 窗口必须成为 key window，点击别处或切换应用才会触发失焦隐藏。
@@ -494,7 +495,7 @@ fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<(
   } else {
     build_settings_window(app, subscriptions)?
   };
-  let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
+  let _ = position_popup_window(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
   // 从托盘菜单和月历进入设置都要先收起月历，不能依赖失焦事件。
   hide_main_window(app);
   window.show()?;
@@ -646,8 +647,7 @@ fn clear_webview_background(view: &objc2_app_kit::NSView) {
   }
 }
 
-fn position_main_window(window: &WebviewWindow) -> tauri::Result<()> {
-  let requested = *window.state::<Arc<AppState>>().calendar_size.lock().unwrap();
+fn position_popup_window(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<()> {
   #[cfg(any(target_os = "macos", target_os = "windows"))]
   if position_window_near_tray(window, requested)? {
     return Ok(());
@@ -846,7 +846,7 @@ fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -
   let work_y = work_area.position.y as f64 / monitor_scale;
   let work_width = work_area.size.width as f64 / monitor_scale;
   let work_height = work_area.size.height as f64 / monitor_scale;
-  let gap = if cfg!(target_os = "windows") && window.label() == "main" {
+  let gap = if cfg!(target_os = "windows") {
     CALENDAR_TASKBAR_GAP
   } else {
     WINDOW_MARGIN as f64

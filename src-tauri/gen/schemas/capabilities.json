@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"Default capability for the calendar desktop window","local":true,"windows":["main"],"permissions":["core:default"]}}
+{"default":{"identifier":"default","description":"Default capability for the calendar desktop window","local":true,"windows":["main","settings"],"permissions":["core:default"]},"settings-window":{"identifier":"settings-window","description":"Allow the custom settings header to drag its own window","local":true,"windows":["settings"],"permissions":["core:window:allow-start-dragging"]}}

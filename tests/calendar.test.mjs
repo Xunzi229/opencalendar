@@ -93,6 +93,27 @@ test('两种起始日都保留六周网格和闰年二月二十九日', () => {
   }
 })
 
+test('2027 年按国务院通知标记放假和调休上班', () => {
+  const holidays = buildHolidayMap(2027)
+  assert.equal(holidays['2027-01-01'].badge, 'rest')
+  assert.equal(holidays['2027-01-03'].badge, 'rest')
+  assert.equal(holidays['2027-01-31'].badge, 'work')
+  assert.equal(holidays['2027-02-05'].badge, 'rest')
+  assert.equal(holidays['2027-02-13'].badge, 'rest')
+  assert.equal(holidays['2027-02-14'].badge, 'work')
+  assert.equal(holidays['2027-04-03'].badge, 'rest')
+  assert.equal(holidays['2027-05-01'].badge, 'rest')
+  assert.equal(holidays['2027-05-05'].badge, 'rest')
+  assert.equal(holidays['2027-05-08'].badge, 'work')
+  assert.equal(holidays['2027-06-09'].badge, 'rest')
+  assert.equal(holidays['2027-09-15'].badge, 'rest')
+  assert.equal(holidays['2027-09-26'].badge, 'work')
+  assert.equal(holidays['2027-10-01'].badge, 'rest')
+  assert.equal(holidays['2027-10-07'].badge, 'rest')
+  assert.equal(holidays['2027-10-09'].badge, 'work')
+  assert.equal(holidays['2027-01-04'], undefined)
+})
+
 test('跨年网格中的休息日和补班日保留标记', () => {
   const days = buildMonthDays(2025, 12, buildCalendarHolidayMap(2025, {}), parseDate('2025-12-31'))
   assert.equal(days.find(day => day.key === '2026-01-01').badge, 'rest')

@@ -1,7 +1,8 @@
 import type { HolidayRange } from './calendar'
 
+// 推送仓库根目录 holidays.json 即可更新已安装应用，不必发新版本。
 export const HOLIDAY_SOURCE =
-  'https://raw.githubusercontent.com/lanceliao/china-holiday-calender/master/holidayAPI.json'
+  'https://raw.githubusercontent.com/Xunzi229/opencalendar/main/holidays.json'
 const CACHE_KEY = 'calendar.holidays.v1'
 type Years = Record<number, HolidayRange[]>
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>

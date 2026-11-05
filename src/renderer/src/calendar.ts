@@ -144,6 +144,53 @@ const holidayRangesByYear: Record<number, HolidayRange[]> = {
       workdays: ['2026-09-20', '2026-10-10'],
     },
   ],
+  2027: [
+    {
+      key: 'new-year',
+      name: '\u5143\u65e6',
+      startDate: '2027-01-01',
+      endDate: '2027-01-03',
+    },
+    {
+      key: 'spring-festival',
+      name: '\u6625\u8282',
+      startDate: '2027-02-05',
+      endDate: '2027-02-13',
+      workdays: ['2027-01-31', '2027-02-14'],
+    },
+    {
+      key: 'qingming',
+      name: '\u6e05\u660e',
+      startDate: '2027-04-03',
+      endDate: '2027-04-05',
+    },
+    {
+      key: 'labor-day',
+      name: '\u52b3\u52a8\u8282',
+      startDate: '2027-05-01',
+      endDate: '2027-05-05',
+      workdays: ['2027-05-08'],
+    },
+    {
+      key: 'dragon-boat',
+      name: '\u7aef\u5348\u8282',
+      startDate: '2027-06-09',
+      endDate: '2027-06-09',
+    },
+    {
+      key: 'mid-autumn',
+      name: '\u4e2d\u79cb\u8282',
+      startDate: '2027-09-15',
+      endDate: '2027-09-15',
+    },
+    {
+      key: 'national-day',
+      name: '\u56fd\u5e86\u8282',
+      startDate: '2027-10-01',
+      endDate: '2027-10-07',
+      workdays: ['2027-09-26', '2027-10-09'],
+    },
+  ],
 }
 
 const festivalMap: Record<string, string> = {

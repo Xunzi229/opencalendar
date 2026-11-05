@@ -784,7 +784,7 @@ export function CalendarApp(): React.ReactElement {
             <summary>数据来源<span className="select-caret" aria-hidden="true" /></summary>
             <p>
               {holidayData.years[viewYear]
-                ? '节假日数据：lanceliao/china-holiday-calender（第三方整理）'
+                ? '节假日数据：仓库放假配置'
                 : availableYears[viewYear]
                   ? '节假日数据：内置放假安排'
                   : '当前年份暂无放假安排'}
