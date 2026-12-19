@@ -1,7 +1,5 @@
-import type { ClockSnapshot } from '../../shared/clock/types'
-
 type DayKind = 'normal' | 'holiday' | 'workday' | 'muted'
-type BadgeKind = 'rest' | 'work' | 'today'
+type BadgeKind = 'rest' | 'work'
 type HolidayKey =
   | 'all'
   | 'new-year'
@@ -11,6 +9,13 @@ type HolidayKey =
   | 'dragon-boat'
   | 'mid-autumn'
   | 'national-day'
+
+interface CalendarView {
+  todayKey: string
+  selectedDateKey: string
+  viewYear: number
+  viewMonth: number
+}
 
 interface CalendarDay {
   date: Date
@@ -24,10 +29,11 @@ interface CalendarDay {
 }
 
 interface HolidayInfo {
+  year: number
   holidayKey?: HolidayKey
   name: string
   kind: Exclude<DayKind, 'normal' | 'muted'>
-  badge: Exclude<BadgeKind, 'today'>
+  badge: BadgeKind
 }
 
 interface HolidayOption {
@@ -53,7 +59,6 @@ const text = {
   nextMonth: '\u4e0b\u4e2a\u6708',
   rest: '\u4f11',
   work: '\u73ed',
-  currentDay: '\u4eca',
   suitable: '\u5b9c',
   avoid: '\u5fcc',
   distance: '\u8ddd\u79bb',
@@ -84,7 +89,6 @@ const weekDays = [
   '\u65e5',
 ]
 const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1)
-const currentYear = new Date().getFullYear()
 
 const holidayOptions: HolidayOption[] = [
   { key: 'all', label: text.allHolidays },
@@ -198,6 +202,7 @@ const lunarDayNames = [
 ]
 
 const lunarFormatter = new Intl.DateTimeFormat('zh-CN-u-ca-chinese', {
+  timeZone: 'UTC',
   month: 'long',
   day: 'numeric',
 })
@@ -207,7 +212,10 @@ function getLunarDate(date: Date): {
   day: string
   label: string
 } {
-  const parts = lunarFormatter.formatToParts(date)
+  // Intl 会保留创建时的时区，按本地年月日构造 UTC 日期可避免切换时区后错日。
+  const parts = lunarFormatter.formatToParts(
+    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()),
+  )
   const month = parts.find((part) => part.type === 'month')?.value ?? ''
   const dayNumber = Number(parts.find((part) => part.type === 'day')?.value)
   const day = lunarDayNames[dayNumber - 1] ?? ''
@@ -226,21 +234,38 @@ function formatDate(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
-function formatMonthDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-
-  return `${month}-${day}`
-}
-
 function parseDate(date: string): Date {
   const [year, month, day] = date.split('-').map(Number)
 
   return new Date(year, month - 1, day)
 }
 
-function isSameDate(left: Date, right: Date): boolean {
-  return formatDate(left) === formatDate(right)
+function calendarForDate(
+  todayKey: string,
+  selectedDateKey = todayKey,
+): CalendarView {
+  const date = parseDate(selectedDateKey)
+  return {
+    todayKey,
+    selectedDateKey,
+    viewYear: date.getFullYear(),
+    viewMonth: date.getMonth() + 1,
+  }
+}
+
+function syncCalendarDate(view: CalendarView, todayKey: string): CalendarView {
+  if (todayKey === view.todayKey) return view
+  if (view.selectedDateKey !== view.todayKey) return { ...view, todayKey }
+
+  // 选中日跟随今天时，用户仍可能在浏览其他月份。
+  const previous = parseDate(view.todayKey)
+  if (
+    view.viewYear !== previous.getFullYear() ||
+    view.viewMonth !== previous.getMonth() + 1
+  ) {
+    return { ...view, todayKey, selectedDateKey: todayKey }
+  }
+  return calendarForDate(todayKey)
 }
 
 function getMondayFirstWeekday(date: Date): number {
@@ -282,6 +307,7 @@ function buildHolidayMap(
   for (const range of ranges) {
     for (const date of eachDate(range.startDate, range.endDate)) {
       result[date] = {
+        year,
         holidayKey: range.key,
         name: range.name,
         kind: 'holiday',
@@ -291,6 +317,7 @@ function buildHolidayMap(
 
     for (const date of range.workdays ?? []) {
       result[date] = {
+        year,
         holidayKey: range.key,
         name: '\u8865\u73ed',
         kind: 'workday',
@@ -302,6 +329,18 @@ function buildHolidayMap(
   return result
 }
 
+function buildCalendarHolidayMap(
+  year: number,
+  years: Record<number, HolidayRange[]>,
+) {
+  // 月历会显示相邻月份，元旦假期和补班也可能落在相邻年份。
+  return {
+    ...buildHolidayMap(year - 1, years[year - 1]),
+    ...buildHolidayMap(year, years[year]),
+    ...buildHolidayMap(year + 1, years[year + 1]),
+  }
+}
+
 function getHolidayRange(
   year: number,
   key: HolidayKey,
@@ -311,27 +350,17 @@ function getHolidayRange(
     return undefined
   }
 
-  return ranges.find(
-    (range) =>
-      range.key === key ||
-      range.name.includes(
-        holidayOptions.find((option) => option.key === key)?.label ?? '不匹配',
-      ),
-  )
+  // 合并假期会使用“国庆、中秋”等简称。
+  const label = holidayOptions.find((option) => option.key === key)!.label
+  const name = label.length > 2 ? label.replace(/节$/, '') : label
+  return ranges.find((range) => range.key === key || range.name.includes(name))
 }
 
 function getDisplayText(
-  date: Date,
-  holidayMap: Record<string, HolidayInfo>,
-): string {
-  const fullDate = formatDate(date)
-  const monthDay = formatMonthDay(date)
-
-  return (
-    holidayMap[fullDate]?.name ??
-    festivalMap[monthDay] ??
-    getLunarDate(date).label
-  )
+  dateKey: string,
+  schedule: HolidayInfo | undefined,
+): string | undefined {
+  return schedule?.name ?? festivalMap[dateKey.slice(-5)]
 }
 
 function buildMonthDays(
@@ -343,6 +372,7 @@ function buildMonthDays(
   const firstDay = new Date(year, month - 1, 1)
   const startOffset = getMondayFirstWeekday(firstDay)
   const gridStart = new Date(year, month - 1, 1 - startOffset)
+  const todayKey = formatDate(today)
 
   return Array.from({ length: 42 }, (_, index) => {
     const date = new Date(gridStart)
@@ -351,18 +381,17 @@ function buildMonthDays(
     const fullDate = formatDate(date)
     const info = holidayMap[fullDate]
     const isCurrentMonth = date.getMonth() === month - 1
-    const isToday = isSameDate(date, today)
     const kind: DayKind = !isCurrentMonth ? 'muted' : (info?.kind ?? 'normal')
 
     return {
       date,
       day: date.getDate(),
       key: fullDate,
-      lunar: getDisplayText(date, holidayMap),
+      lunar: getDisplayText(fullDate, info) ?? getLunarDate(date).label,
       kind,
-      badge: isToday ? 'today' : info?.badge,
+      badge: info?.badge,
       isCurrentMonth,
-      isToday,
+      isToday: fullDate === todayKey,
     }
   })
 }
@@ -371,53 +400,30 @@ function getCountdown(
   baseDate: Date,
   holidayMap: Record<string, HolidayInfo>,
 ): { name: string; days: number } | null {
-  const candidates = Object.entries(holidayMap)
-    .filter(([, info]) => info.kind === 'holiday')
-    .map(([date, info]) => ({
-      date: parseDate(date),
-      name: info.name,
-    }))
-    .filter((item) => item.date >= parseDate(formatDate(baseDate)))
-    .sort((left, right) => left.date.getTime() - right.date.getTime())
-
-  const next = candidates[0]
+  const today = formatDate(baseDate)
+  let next: string | undefined
+  for (const date in holidayMap) {
+    if (date < today || (next && date >= next)) continue
+    if (holidayMap[date].kind === 'holiday') next = date
+  }
 
   if (!next) {
     return null
   }
 
-  const diff =
-    Date.UTC(
-      next.date.getFullYear(),
-      next.date.getMonth(),
-      next.date.getDate(),
-    ) -
-    Date.UTC(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate())
-
+  const holiday = holidayMap[next]
   return {
-    name: `${next.date.getFullYear()}${text.year}${next.name}`,
-    days: Math.ceil(diff / 86400000),
+    name: `${holiday.year}${text.year}${holiday.name}`,
+    days: (Date.parse(next) - Date.parse(today)) / 86400000,
   }
 }
 
 function badgeText(badge: BadgeKind): string {
-  if (badge === 'rest') {
-    return text.rest
-  }
-
-  if (badge === 'work') {
-    return text.work
-  }
-
-  return text.currentDay
+  return text[badge]
 }
 
 function buildYearWindow(start: number, end: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index)
-}
-
-function toClockDate(snapshot: ClockSnapshot): Date {
-  return new Date(snapshot.iso)
 }
 
 export type { CalendarDay, HolidayKey, HolidayRange }
@@ -426,20 +432,20 @@ export {
   text,
   weekDays,
   monthOptions,
-  currentYear,
   holidayOptions,
   classNames,
   formatDate,
   parseDate,
-  isSameDate,
+  calendarForDate,
+  syncCalendarDate,
   addMonths,
   buildHolidayMap,
+  buildCalendarHolidayMap,
   getHolidayRange,
   getDisplayText,
   buildMonthDays,
   getCountdown,
   badgeText,
   buildYearWindow,
-  toClockDate,
   getLunarDate,
 }

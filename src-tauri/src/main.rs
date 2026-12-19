@@ -11,7 +11,7 @@ mod autostart;
 mod date_icon;
 mod tray_position;
 
-use chrono::{Datelike, Local};
+use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use reqwest::Client;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -42,6 +42,8 @@ struct AppState {
   last_main_window_hidden_at: Mutex<Option<Instant>>,
   main_window_took_focus: Mutex<bool>,
   tray_anchor: Mutex<Option<(f64, f64, f64, f64)>>,
+  icon_date: Mutex<NaiveDate>,
+  calendar_size: Mutex<(f64, f64)>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -163,13 +165,10 @@ fn close_current_window(window: WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 fn report_calendar_size(window: WebviewWindow, width: f64, height: f64) -> Result<(), String> {
-  let next_width = width.max(380.0);
-  let next_height = height.max(360.0);
-  window
-    .set_size(Size::Logical(LogicalSize::new(next_width, next_height)))
-    .map_err(|error| error.to_string())?;
-  position_main_window(&window);
-  Ok(())
+  let state = window.state::<Arc<AppState>>();
+  *state.calendar_size.lock().map_err(|error| error.to_string())? =
+    (width.max(380.0), height.max(360.0));
+  position_main_window(&window).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -188,7 +187,7 @@ async fn get_almanac(
   }
 
   if let Some(record) = get_cached_record(&state.database_path, &date)? {
-    if is_today(&date) {
+    if needs_today_refresh(&date, record.updated_at, Local::now().date_naive()) {
       let database_path = state.database_path.clone();
       let config_path = state.config_path.clone();
       let app_handle = app.clone();
@@ -304,7 +303,12 @@ fn main() {
   #[cfg(target_os = "macos")]
   app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
-  app.run(|_, _| {});
+  app.run(|app, event| {
+    if matches!(event, tauri::RunEvent::Resumed) {
+      update_date_icon(app);
+      let _ = app.emit("clock-changed", read_clock_snapshot());
+    }
+  });
 }
 
 fn initialize_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
@@ -322,6 +326,8 @@ fn initialize_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
     last_main_window_hidden_at: Mutex::new(None),
     main_window_took_focus: Mutex::new(false),
     tray_anchor: Mutex::new(None),
+    icon_date: Mutex::new(Local::now().date_naive()),
+    calendar_size: Mutex::new((DEFAULT_WINDOW_WIDTH as f64, DEFAULT_WINDOW_HEIGHT as f64)),
   };
 
   initialize_database(&state.database_path)?;
@@ -358,12 +364,13 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
   let menu = Menu::with_items(app, &[&show, &hide, &settings, &quit])?;
   let app_handle = app.handle().clone();
-  let icon = date_icon::for_day(Local::now().day())?;
+  let today = *app.state::<Arc<AppState>>().icon_date.lock().unwrap();
+  let icon = date_icon::for_day(today.day())?;
   let tray_builder = TrayIconBuilder::with_id("calendar-tray")
     .menu(&menu)
     .show_menu_on_left_click(false)
     .icon(icon.clone())
-    .tooltip(format!("日历 · {}", Local::now().format("%Y-%m-%d")));
+    .tooltip(format!("日历 · {today}"));
 
   tray_builder
     .on_menu_event(move |app, event| match event.id.as_ref() {
@@ -403,13 +410,13 @@ fn show_main_window(app: &AppHandle) {
       *took_focus = false;
     }
 
-    position_main_window(&window);
+    let _ = position_main_window(&window);
     update_date_icon(app);
     prepare_popup_window(&window);
     let _ = window.show();
     // 窗口必须成为 key window，点击别处或切换应用才会触发失焦隐藏。
     let _ = window.set_focus();
-    let _ = window.emit("calendar-shown", ());
+    let _ = window.emit("calendar-shown", read_clock_snapshot());
   }
 }
 
@@ -423,7 +430,7 @@ fn hide_main_window(app: &AppHandle) {
 
 fn open_settings_window(app: &AppHandle) {
   if let Some(window) = app.get_webview_window("settings") {
-    position_window_bottom_right(&window, SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT);
+    let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
     prepare_popup_window(&window);
     let _ = window.show();
     let _ = window.set_focus();
@@ -455,7 +462,7 @@ fn open_settings_window(app: &AppHandle) {
   }
 
   if let Ok(window) = builder.build() {
-    position_window_bottom_right(&window, SETTINGS_WINDOW_WIDTH, SETTINGS_WINDOW_HEIGHT);
+    let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
     prepare_popup_window(&window);
     let _ = window.show();
     let _ = window.set_focus();
@@ -584,17 +591,36 @@ fn round_view(view: &objc2_app_kit::NSView, radius: f64) {
   }
 }
 
-fn position_main_window(window: &WebviewWindow) {
+fn position_main_window(window: &WebviewWindow) -> tauri::Result<()> {
+  let requested = *window.state::<Arc<AppState>>().calendar_size.lock().unwrap();
   #[cfg(target_os = "macos")]
-  if position_window_below_tray(window) {
-    return;
+  if position_window_below_tray(window, requested)? {
+    return Ok(());
   }
   // 窗口已经显示时，读不到图标位置就保持原位。落到右下角会把一次正常弹出甩到屏幕边上。
   #[cfg(target_os = "macos")]
   if window.is_visible().unwrap_or(false) {
-    return;
+    if let Some(monitor) = window.current_monitor()? {
+      fit_window(window, &monitor, requested, 6.0)?;
+    }
+    return Ok(());
   }
-  position_window_bottom_right(window, DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT);
+  position_window_bottom_right(window, requested)
+}
+
+fn fit_window(
+  window: &WebviewWindow,
+  monitor: &tauri::Monitor,
+  requested: (f64, f64),
+  gap: f64,
+) -> tauri::Result<(f64, f64)> {
+  let work = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+  let size = tray_position::fit_size(requested, (work.width, work.height), gap);
+  let logical = LogicalSize::new(size.0, size.1);
+  if window.outer_size()? != logical.to_physical::<u32>(window.scale_factor()?) {
+    window.set_size(Size::Logical(logical))?;
+  }
+  Ok(size)
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -630,43 +656,43 @@ fn tray_anchor_from_rect(rect: &Rect) -> Option<(f64, f64, f64, f64)> {
 }
 
 #[cfg(target_os = "macos")]
-fn position_window_below_tray(window: &WebviewWindow) -> bool {
+fn position_window_below_tray(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<bool> {
   let Some((origin_x, origin_y, tray_width, tray_height)) = tray_anchor(window) else {
-    return false;
+    return Ok(false);
   };
-  let scale = window.scale_factor().unwrap_or(1.0);
   // monitor_from_point 按逻辑坐标比对，托盘矩形是物理像素，Retina 上会落到屏幕外或错误的显示器。
   let Some(monitor) = monitor_containing(window, origin_x + tray_width / 2.0, origin_y + tray_height / 2.0) else {
-    return false;
+    return Ok(false);
   };
-  let Ok(window_size) = window.outer_size() else { return false; };
+  let (width, height) = fit_window(window, &monitor, requested, 6.0)?;
   let area = monitor.work_area();
   let (x, y) = tray_position::below_tray(
     (origin_x, origin_y, tray_width, tray_height),
-    (window_size.width as f64 / scale * monitor.scale_factor(), window_size.height as f64 / scale * monitor.scale_factor()),
+    (width * monitor.scale_factor(), height * monitor.scale_factor()),
     (area.position.x as f64, area.position.y as f64, area.size.width as f64, area.size.height as f64),
     6.0 * monitor.scale_factor(),
   );
   // 窗口首次显示前 scale_factor 是 1，按物理坐标设置会被换算错。用显示器缩放转成逻辑坐标。
   let monitor_scale = monitor.scale_factor();
-  window
+  Ok(window
     .set_position(Position::Logical(LogicalPosition::new(
       x as f64 / monitor_scale,
       y as f64 / monitor_scale,
     )))
-    .is_ok()
+    .is_ok())
 }
 
 fn update_date_icon(app: &AppHandle) {
-  let now = Local::now();
-  if let Ok(icon) = date_icon::for_day(now.day()) {
-    if let Some(tray) = app.tray_by_id("calendar-tray") {
-      let _ = tray.set_icon(Some(icon.clone()));
-      let _ = tray.set_tooltip(Some(format!("日历 · {}", now.format("%Y-%m-%d"))));
-    }
-    if let Some(window) = app.get_webview_window("main") {
-      let _ = window.set_icon(icon);
-    }
+  let today = Local::now().date_naive();
+  let state = app.state::<Arc<AppState>>();
+  let icon = date_icon::for_changed_date(&mut state.icon_date.lock().unwrap(), today);
+  let Ok(Some(icon)) = icon else { return; };
+  if let Some(tray) = app.tray_by_id("calendar-tray") {
+    let _ = tray.set_icon(Some(icon.clone()));
+    let _ = tray.set_tooltip(Some(format!("日历 · {today}")));
+  }
+  if let Some(window) = app.get_webview_window("main") {
+    let _ = window.set_icon(icon);
   }
 }
 
@@ -676,7 +702,7 @@ fn record_main_window_hidden_at(app: &AppHandle) {
   }
 }
 
-fn position_window_bottom_right(window: &WebviewWindow, fallback_width: i32, fallback_height: i32) {
+fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<()> {
   // Windows 从托盘所在屏幕弹出；工作区已扣除任务栏高度，无需再留一层任务栏边距。
   #[cfg(target_os = "windows")]
   let tray_monitor = if window.label() == "main" {
@@ -689,7 +715,7 @@ fn position_window_bottom_right(window: &WebviewWindow, fallback_width: i32, fal
   #[cfg(not(target_os = "windows"))]
   let tray_monitor: Option<tauri::Monitor> = None;
   let Some(monitor) = tray_monitor.or_else(|| window.primary_monitor().ok().flatten()) else {
-    return;
+    return window.set_size(LogicalSize::new(requested.0, requested.1));
   };
 
   // 全部换成显示器的逻辑坐标，避开窗口首次显示前 scale_factor 为 1 的问题。
@@ -699,18 +725,12 @@ fn position_window_bottom_right(window: &WebviewWindow, fallback_width: i32, fal
   let work_y = work_area.position.y as f64 / monitor_scale;
   let work_width = work_area.size.width as f64 / monitor_scale;
   let work_height = work_area.size.height as f64 / monitor_scale;
-  let window_scale = window.scale_factor().unwrap_or(1.0);
-  let window_size = window
-    .outer_size()
-    .ok()
-    .map(|size| (size.width as f64 / window_scale, size.height as f64 / window_scale))
-    .unwrap_or((fallback_width as f64, fallback_height as f64));
-
   let gap = if cfg!(target_os = "windows") && window.label() == "main" {
     CALENDAR_TASKBAR_GAP
   } else {
     WINDOW_MARGIN as f64
   };
+  let window_size = fit_window(window, &monitor, requested, gap)?;
   let (x, y) = tray_position::bottom_right(
     window_size,
     (work_x, work_y, work_width, work_height),
@@ -724,7 +744,7 @@ fn position_window_bottom_right(window: &WebviewWindow, fallback_width: i32, fal
   ));
   #[cfg(not(target_os = "windows"))]
   let position = Position::Logical(LogicalPosition::new(x, y));
-  let _ = window.set_position(position);
+  window.set_position(position)
 }
 
 fn start_clock_broadcast(app: AppHandle) {
@@ -897,6 +917,24 @@ fn normalize_list(value: Option<String>) -> String {
     .join(" ")
 }
 
-fn is_today(date: &str) -> bool {
-  Local::now().format("%Y-%m-%d").to_string() == date
+fn needs_today_refresh(date: &str, updated_at: i64, today: NaiveDate) -> bool {
+  date == today.to_string()
+    && Local.timestamp_millis_opt(updated_at).single().map(|time| time.date_naive()) != Some(today)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn reuses_today_almanac_after_midnight_refresh() {
+    let today = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+    let midnight = Local.from_local_datetime(&today.and_hms_opt(0, 0, 0).unwrap()).unwrap().timestamp_millis();
+    assert!(needs_today_refresh("2027-01-01", midnight - 1, today));
+    for _ in 0..20 {
+      assert!(!needs_today_refresh("2027-01-01", midnight, today));
+    }
+    assert!(!needs_today_refresh("2026-12-31", midnight - 1, today));
+    assert!(!needs_today_refresh("2027-01-02", midnight - 1, today));
+  }
 }

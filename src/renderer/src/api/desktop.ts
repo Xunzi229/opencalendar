@@ -17,7 +17,7 @@ export interface DesktopApi {
   reportCalendarSize(size: { width: number; height: number }): Promise<void>
   onClockChanged(listener: (snapshot: ClockSnapshot) => void): () => void
   onAlmanacUpdated(listener: (record: AlmanacRecord | null) => void): () => void
-  onCalendarShown(listener: () => void): () => void
+  onCalendarShown(listener: (snapshot: ClockSnapshot) => void): () => void
   onCalendarHidden(listener: () => void): () => void
 }
 
@@ -99,8 +99,16 @@ const browserDesktopApi: DesktopApi = {
     throw new Error('浏览器预览不支持开机自动启动')
   },
   async reportCalendarSize(): Promise<void> {},
-  onClockChanged(): () => void {
-    return () => {}
+  onClockChanged(listener) {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') listener(createClockSnapshot())
+    }
+    const timer = window.setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   },
   onAlmanacUpdated(): () => void {
     return () => {}
@@ -145,7 +153,7 @@ const tauriDesktopApi: DesktopApi = {
     return subscribe<AlmanacRecord | null>('almanac-updated', listener)
   },
   onCalendarShown(listener) {
-    return subscribe<void>('calendar-shown', listener)
+    return subscribe<ClockSnapshot>('calendar-shown', listener)
   },
   onCalendarHidden(listener) {
     return subscribe<void>('calendar-hidden', listener)

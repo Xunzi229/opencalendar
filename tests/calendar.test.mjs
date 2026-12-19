@@ -7,8 +7,10 @@ const source = await readFile(new URL('../src/renderer/src/calendar.ts', import.
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 })
-const { getHolidayRange, addMonths, buildHolidayMap, buildMonthDays, getCountdown, getLunarDate, parseDate } =
-  await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+const {
+  getHolidayRange, addMonths, buildHolidayMap, buildCalendarHolidayMap,
+  buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, syncCalendarDate,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 
 test('农历使用真实日期，正确显示春节、中秋及闰月', () => {
   assert.deepEqual(getLunarDate(parseDate('2026-02-17')), { month: '正月', day: '初一', label: '正月' })
@@ -17,9 +19,48 @@ test('农历使用真实日期，正确显示春节、中秋及闰月', () => {
   assert.equal(getLunarDate(parseDate('2025-07-25')).month, '闰六月')
 })
 
+test('运行中切换时区后仍按本地日期显示农历', () => {
+  const oldTimezone = process.env.TZ
+  try {
+    process.env.TZ = 'Asia/Shanghai'
+    assert.equal(getLunarDate(new Date(2026, 1, 17, 0)).day, '初一')
+    process.env.TZ = 'Pacific/Honolulu'
+    assert.equal(getLunarDate(new Date(2026, 1, 17, 23)).day, '初一')
+  } finally {
+    if (oldTimezone === undefined) delete process.env.TZ
+    else process.env.TZ = oldTimezone
+  }
+})
+
 test('月份切换正确跨年', () => {
   assert.deepEqual(addMonths(2026, 12, 1), { year: 2027, month: 1 })
   assert.deepEqual(addMonths(2026, 1, -1), { year: 2025, month: 12 })
+})
+
+test('选中今天时跨年唤醒直接跟随新日期，同日同步复用原视图', () => {
+  const view = calendarForDate('2026-12-31')
+  assert.equal(syncCalendarDate(view, '2026-12-31'), view)
+  assert.deepEqual(syncCalendarDate(view, '2027-01-03'), {
+    todayKey: '2027-01-03', selectedDateKey: '2027-01-03', viewYear: 2027, viewMonth: 1,
+  })
+})
+
+test('前台跨月保留手选日期和所在月份，托盘重显回到今天', () => {
+  const view = calendarForDate('2026-12-31', '2026-12-08')
+  const next = syncCalendarDate(view, '2027-01-01')
+  assert.deepEqual(next, {
+    todayKey: '2027-01-01', selectedDateKey: '2026-12-08', viewYear: 2026, viewMonth: 12,
+  })
+  assert.deepEqual(calendarForDate(next.todayKey), {
+    todayKey: '2027-01-01', selectedDateKey: '2027-01-01', viewYear: 2027, viewMonth: 1,
+  })
+})
+
+test('浏览其他年月时跨日只更新今天和跟随今天的选中日期', () => {
+  const view = { ...calendarForDate('2026-03-31'), viewYear: 2025 }
+  assert.deepEqual(syncCalendarDate(view, '2026-04-01'), {
+    todayKey: '2026-04-01', selectedDateKey: '2026-04-01', viewYear: 2025, viewMonth: 3,
+  })
 })
 
 test('月历以周一开始并包含闰年二月二十九日', () => {
@@ -31,9 +72,40 @@ test('月历以周一开始并包含闰年二月二十九日', () => {
 })
 
 test('跨年网格中的休息日和补班日保留标记', () => {
-  const days = buildMonthDays(2025, 12, buildHolidayMap(2026), parseDate('2025-12-31'))
+  const days = buildMonthDays(2025, 12, buildCalendarHolidayMap(2025, {}), parseDate('2025-12-31'))
   assert.equal(days.find(day => day.key === '2026-01-01').badge, 'rest')
   assert.equal(days.find(day => day.key === '2026-01-04').badge, 'work')
+})
+
+test('跨年安排在相邻两年的月历和详情中一致，远程年份覆盖内置安排', () => {
+  const years = {
+    2026: [{
+      key: 'new-year', name: '元旦', startDate: '2025-12-31', endDate: '2026-01-01',
+      workdays: ['2025-12-28'],
+    }],
+  }
+  const december = buildCalendarHolidayMap(2025, years)
+  const january = buildCalendarHolidayMap(2026, years)
+  assert.equal(december['2025-12-28'].badge, 'work')
+  assert.equal(december['2025-12-31'].badge, 'rest')
+  assert.deepEqual(december['2025-12-31'], january['2025-12-31'])
+  assert.equal(january['2026-01-04'], undefined)
+  assert.deepEqual(getCountdown(parseDate('2025-12-28'), december), { name: '2026年元旦', days: 3 })
+})
+
+test('今日高亮保留休班标记，日期文案优先展示调休安排', () => {
+  const holidays = buildHolidayMap(2026)
+  const workday = buildMonthDays(2026, 2, holidays, new Date(2026, 1, 14, 12))
+    .find(day => day.isToday)
+  assert.equal(workday.badge, 'work')
+  assert.equal(workday.lunar, '补班')
+  const restDay = buildMonthDays(2026, 2, holidays, parseDate('2026-02-17'))
+    .find(day => day.isToday)
+  assert.equal(restDay.badge, 'rest')
+  assert.equal(restDay.lunar, '春节')
+  const days = buildMonthDays(2026, 2, {}, parseDate('2026-02-14'))
+  assert.equal(days.find(day => day.isToday).lunar, '情人节')
+  assert.equal(days.find(day => day.key === '2026-02-17').lunar, '正月')
 })
 
 test('倒计时区分假期中、即将放假和没有安排', () => {
@@ -48,7 +120,9 @@ test('倒计时按自然日计算，跨夏令时仍是一天', () => {
   const oldTimezone = process.env.TZ
   process.env.TZ = 'America/New_York'
   try {
-    const holidays = { '2026-11-02': { name: '测试假期', kind: 'holiday', badge: 'rest' } }
+    const holidays = buildHolidayMap(2026, [
+      { key: 'national-day', name: '测试假期', startDate: '2026-11-02', endDate: '2026-11-02' },
+    ])
     assert.equal(getCountdown(parseDate('2026-11-01'), holidays).days, 1)
   } finally {
     if (oldTimezone === undefined) delete process.env.TZ
@@ -66,6 +140,21 @@ test('当天中午仍属于假期，跨午夜后按新日期重新计算', () =>
 test('年底倒计时使用下一年的已公布假期', () => {
   const holidays = { ...buildHolidayMap(2025), ...buildHolidayMap(2026) }
   assert.deepEqual(getCountdown(new Date(2025, 11, 31, 18), holidays), { name: '2026年元旦', days: 1 })
+})
+
+test('倒计时按日期选择最近的假期，跨年假期采用安排所属年份', () => {
+  const holidays = buildHolidayMap(2024, [
+    { key: 'spring-festival', name: '春节', startDate: '2024-02-10', endDate: '2024-02-17' },
+    { key: 'new-year', name: '元旦', startDate: '2023-12-30', endDate: '2024-01-01' },
+  ])
+  assert.deepEqual(getCountdown(parseDate('2023-12-29'), holidays), { name: '2024年元旦', days: 1 })
+  assert.deepEqual(getCountdown(parseDate('2023-12-31'), holidays), { name: '2024年元旦', days: 0 })
+})
+
+test('国庆和中秋合并使用简称时两个入口都能跳转', () => {
+  const ranges = [{ key: 'mid-autumn', name: '国庆、中秋', startDate: '2025-10-01', endDate: '2025-10-08' }]
+  assert.equal(getHolidayRange(2025, 'national-day', ranges), ranges[0])
+  assert.equal(getHolidayRange(2025, 'mid-autumn', ranges), ranges[0])
 })
 
 test('远程年度安排同时驱动休班标记、假期跳转和倒计时', () => {

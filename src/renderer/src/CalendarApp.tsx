@@ -18,24 +18,23 @@ import {
   holidayRangesByYear,
   weekDays,
   monthOptions,
-  currentYear,
   holidayOptions,
   classNames,
   formatDate,
   parseDate,
-  isSameDate,
+  calendarForDate,
+  syncCalendarDate,
   addMonths,
-  buildHolidayMap,
+  buildCalendarHolidayMap,
   getHolidayRange,
   getDisplayText,
   buildMonthDays,
   getCountdown,
   badgeText,
   buildYearWindow,
-  toClockDate,
   getLunarDate,
 } from './calendar'
-import type { CalendarDay, HolidayKey } from './calendar'
+import type { HolidayKey } from './calendar'
 
 export function CalendarApp(): React.ReactElement {
   const preferences = usePreferences()
@@ -44,24 +43,24 @@ export function CalendarApp(): React.ReactElement {
     null,
   )
   const calendarWindowRef = useRef<HTMLElement | null>(null)
-  const lastClockSnapshotRef = useRef<ClockSnapshot | null>(null)
   const [holidayData, setHolidayData] = useState(() => holidaySync.read())
-  const [now, setNow] = useState(() => new Date())
-  const [viewYear, setViewYear] = useState(() => new Date().getFullYear())
-  const [viewMonth, setViewMonth] = useState(() => new Date().getMonth() + 1)
-  const [selectedDate, setSelectedDate] = useState(() => new Date())
+  const [calendar, setCalendar] = useState(
+    () => calendarForDate(formatDate(new Date())),
+  )
+  const { todayKey, selectedDateKey, viewYear, viewMonth } = calendar
+  const todayYear = Number(todayKey.slice(0, 4))
+  const selectedIsToday = selectedDateKey === todayKey
   const [selectedHoliday, setSelectedHoliday] = useState<HolidayKey>('all')
   const [statusMessage, setStatusMessage] = useState('')
   const [yearMenuOpen, setYearMenuOpen] = useState(false)
   const [monthMenuOpen, setMonthMenuOpen] = useState(false)
   const [holidayMenuOpen, setHolidayMenuOpen] = useState(false)
   const [yearWindow, setYearWindow] = useState({
-    start: currentYear - 10,
-    end: currentYear + 10,
+    start: todayYear - 10,
+    end: todayYear + 10,
   })
   const [almanacRecord, setAlmanacRecord] = useState<AlmanacRecord | null>(null)
   const [almanacRevision, setAlmanacRevision] = useState(0)
-  const previousTodayKeyRef = useRef(formatDate(now))
 
   const closeMenus = useCallback((): void => {
     setYearMenuOpen(false)
@@ -74,7 +73,10 @@ export function CalendarApp(): React.ReactElement {
     // Hiding the native window does not unmount React. Reset transient UI on
     // both edges, including recovery if a platform misses its hidden event.
     const unsubscribeHidden = desktopApi.onCalendarHidden(closeMenus)
-    const unsubscribeShown = desktopApi.onCalendarShown(closeMenus)
+    const unsubscribeShown = desktopApi.onCalendarShown(() => {
+      closeMenus()
+      calendarWindowRef.current?.parentElement?.scrollTo(0, 0)
+    })
     const onVisibilityChange = (): void => {
       if (document.visibilityState === 'hidden') closeMenus()
     }
@@ -98,15 +100,12 @@ export function CalendarApp(): React.ReactElement {
     () => ({ ...holidayRangesByYear, ...holidayData.years }),
     [holidayData.years],
   )
-  const todayKey = formatDate(now)
   useEffect(() => {
     let active = true
     const check = () => {
       if (document.visibilityState === 'hidden') return
       void holidaySync.check().then((data) => {
-        if (active) {
-          setHolidayData({ ...data })
-        }
+        if (active) setHolidayData(data)
       })
     }
     check()
@@ -119,46 +118,47 @@ export function CalendarApp(): React.ReactElement {
     }
   }, [todayKey])
 
-  const holidayMap = useMemo(
-    () => ({
-      ...buildHolidayMap(viewYear - 1, availableYears[viewYear - 1]),
-      ...buildHolidayMap(viewYear, availableYears[viewYear]),
-      ...buildHolidayMap(viewYear + 1, availableYears[viewYear + 1]),
-    }),
-    [viewYear, availableYears],
-  )
-  const days = useMemo(
-    () => buildMonthDays(viewYear, viewMonth, holidayMap, now),
-    [holidayMap, now, viewMonth, viewYear],
-  )
-  const selectedHolidayMap = useMemo(
-    () => ({
-      ...buildHolidayMap(
-        selectedDate.getFullYear(),
-        availableYears[selectedDate.getFullYear()],
-      ),
-      ...buildHolidayMap(
-        selectedDate.getFullYear() + 1,
-        availableYears[selectedDate.getFullYear() + 1],
-      ),
-    }),
-    [selectedDate, availableYears],
-  )
-  const selectedText = getDisplayText(selectedDate, selectedHolidayMap)
-  const selectedLunar = getLunarDate(selectedDate)
-  const selectedSchedule = selectedHolidayMap[formatDate(selectedDate)]
-  const todayYear = now.getFullYear()
-  const upcomingHolidayMap = useMemo(
-    () => ({
-      ...buildHolidayMap(todayYear, availableYears[todayYear]),
-      ...buildHolidayMap(todayYear + 1, availableYears[todayYear + 1]),
-    }),
+  const todayMap = useMemo(
+    () => buildCalendarHolidayMap(todayYear, availableYears),
     [todayYear, availableYears],
   )
   const countdown = useMemo(
-    () => getCountdown(now, upcomingHolidayMap),
-    [now, upcomingHolidayMap],
+    () => getCountdown(parseDate(todayKey), todayMap),
+    [todayKey, todayMap],
   )
+  const holidayMap = useMemo(
+    () =>
+      viewYear === todayYear
+        ? todayMap
+        : buildCalendarHolidayMap(viewYear, availableYears),
+    [viewYear, todayYear, todayMap, availableYears],
+  )
+  const days = useMemo(
+    () => buildMonthDays(viewYear, viewMonth, holidayMap, parseDate(todayKey)),
+    [holidayMap, todayKey, viewMonth, viewYear],
+  )
+  const selected = useMemo(() => {
+    const date = parseDate(selectedDateKey)
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+      lunar: getLunarDate(date),
+    }
+  }, [selectedDateKey])
+  const selectedHolidayMap = useMemo(() => {
+    if (selected.year === viewYear) return holidayMap
+    if (selected.year === todayYear) return todayMap
+    return buildCalendarHolidayMap(selected.year, availableYears)
+  }, [selected.year, viewYear, holidayMap, todayYear, todayMap, availableYears])
+  const selectedSchedule = selectedHolidayMap[selectedDateKey]
+  const selectedLunar = selected.lunar
+  const selectedText =
+    getDisplayText(selectedDateKey, selectedSchedule) ?? selectedLunar.label
+  const sourceUrls = useMemo(() => {
+    const urls = holidayData.years[viewYear]?.map((range) => range.sourceUrl)
+    return [...new Set(urls)]
+  }, [holidayData.years, viewYear])
   const visibleYears = useMemo(
     () => buildYearWindow(yearWindow.start, yearWindow.end),
     [yearWindow],
@@ -185,67 +185,38 @@ export function CalendarApp(): React.ReactElement {
     }
   }, [yearWindow.start])
 
-  function jumpToDate(date: Date): void {
-    setViewYear(date.getFullYear())
-    setViewMonth(date.getMonth() + 1)
-    setSelectedDate(
-      new Date(date.getFullYear(), date.getMonth(), date.getDate()),
-    )
+  function jumpToDate(today: string, selectedDate?: string): void {
+    setCalendar(calendarForDate(today, selectedDate))
     setSelectedHoliday('all')
     setStatusMessage('')
-    ensureYearVisible(date.getFullYear())
   }
 
   useEffect(() => {
     let cancelled = false
-    let pollTimer = 0
-
-    const syncClockSnapshot = (snapshot: ClockSnapshot): void => {
-      const previous = lastClockSnapshotRef.current
-
-      if (
-        !previous ||
-        previous.dateKey !== snapshot.dateKey ||
-        previous.timezoneOffset !== snapshot.timezoneOffset ||
-        previous.timeZone !== snapshot.timeZone
-      ) {
-        lastClockSnapshotRef.current = snapshot
-        setNow(toClockDate(snapshot))
-      }
+    const syncClock = ({ dateKey }: ClockSnapshot) => {
+      if (!cancelled) setCalendar((view) => syncCalendarDate(view, dateKey))
     }
-
-    void desktopApi.getClockSnapshot().then((snapshot) => {
-      if (!cancelled) {
-        syncClockSnapshot(snapshot)
-      }
+    const unsubscribe = desktopApi.onClockChanged(syncClock)
+    void desktopApi.getClockSnapshot().then(syncClock)
+    const unsubscribeShown = desktopApi.onCalendarShown(({ dateKey }) => {
+      jumpToDate(dateKey)
+      setAlmanacRevision((revision) => revision + 1)
     })
-
-    const unsubscribe = desktopApi.onClockChanged((snapshot) => {
-      syncClockSnapshot(snapshot)
-    })
-
-    pollTimer = window.setInterval(() => {
-      void desktopApi.getClockSnapshot().then((snapshot) => {
-        if (!cancelled) {
-          syncClockSnapshot(snapshot)
-        }
-      })
-    }, 30000)
 
     return () => {
       cancelled = true
-      window.clearInterval(pollTimer)
       unsubscribe()
+      unsubscribeShown()
     }
   }, [])
 
   useEffect(() => {
     let cancelled = false
-    const selectedDateKey = formatDate(selectedDate)
 
     const unsubscribe = desktopApi.onAlmanacUpdated((record) => {
       if (record === null) {
         cancelled = true
+        setAlmanacRecord(null)
         setAlmanacRevision((revision) => revision + 1)
       } else if (record.date === selectedDateKey) {
         // A pushed fresh record must not be overwritten by an older cache response.
@@ -254,7 +225,7 @@ export function CalendarApp(): React.ReactElement {
       }
     })
 
-    setAlmanacRecord(null)
+    setAlmanacRecord((current) => current?.date === selectedDateKey ? current : null)
     void desktopApi
       .getAlmanac(selectedDateKey)
       .then((result) => {
@@ -270,7 +241,7 @@ export function CalendarApp(): React.ReactElement {
       cancelled = true
       unsubscribe()
     }
-  }, [selectedDate, almanacRevision])
+  }, [selectedDateKey, selectedIsToday, almanacRevision])
 
   useEffect(() => {
     const preventContextMenu = (event: MouseEvent): void => {
@@ -295,7 +266,8 @@ export function CalendarApp(): React.ReactElement {
     const reportSize = (): void => {
       const rect = target.getBoundingClientRect()
       const size = {
-        width: Math.ceil(rect.width),
+        // 内容出现纵向滚动条时，窗口宽度仍应包含滚动条。
+        width: window.innerWidth,
         height: Math.ceil(rect.height),
       }
       const sizeKey = `${size.width}:${size.height}`
@@ -318,39 +290,6 @@ export function CalendarApp(): React.ReactElement {
     }
   }, [])
 
-  useEffect(() => {
-    return desktopApi.onCalendarShown(() => {
-      void desktopApi.getClockSnapshot().then((snapshot) => {
-        lastClockSnapshotRef.current = snapshot
-        const today = toClockDate(snapshot)
-        setNow(today)
-        jumpToDate(today)
-        setAlmanacRevision((revision) => revision + 1)
-      })
-    })
-  }, [])
-
-  useEffect(() => {
-    const previousTodayKey = previousTodayKeyRef.current
-    const currentTodayKey = formatDate(now)
-
-    if (previousTodayKey !== currentTodayKey) {
-      setSelectedDate((current) =>
-        formatDate(current) === previousTodayKey ? new Date(now) : current,
-      )
-
-      if (
-        viewYear === parseDate(previousTodayKey).getFullYear() &&
-        viewMonth === parseDate(previousTodayKey).getMonth() + 1
-      ) {
-        setViewYear(now.getFullYear())
-        setViewMonth(now.getMonth() + 1)
-      }
-    }
-
-    previousTodayKeyRef.current = currentTodayKey
-  }, [now, viewMonth, viewYear])
-
   function jumpToHoliday(year: number, key: HolidayKey): boolean {
     const range = getHolidayRange(year, key, availableYears[year])
 
@@ -358,10 +297,7 @@ export function CalendarApp(): React.ReactElement {
       return false
     }
 
-    const date = parseDate(range.startDate)
-    setViewYear(date.getFullYear())
-    setViewMonth(date.getMonth() + 1)
-    setSelectedDate(date)
+    setCalendar(calendarForDate(todayKey, range.startDate))
     setStatusMessage(`${range.name}: ${range.startDate} - ${range.endDate}`)
 
     return true
@@ -375,8 +311,7 @@ export function CalendarApp(): React.ReactElement {
   }
 
   function changeYear(year: number): void {
-    setViewYear(year)
-    ensureYearVisible(year)
+    setCalendar({ ...calendar, viewYear: year })
     setYearMenuOpen(false)
 
     if (selectedHoliday !== 'all' && !jumpToHoliday(year, selectedHoliday)) {
@@ -385,7 +320,7 @@ export function CalendarApp(): React.ReactElement {
   }
 
   function changeMonthValue(month: number): void {
-    setViewMonth(month)
+    setCalendar({ ...calendar, viewMonth: month })
     setMonthMenuOpen(false)
     setSelectedHoliday('all')
     setStatusMessage('')
@@ -426,27 +361,9 @@ export function CalendarApp(): React.ReactElement {
 
   function changeMonth(delta: number): void {
     const next = addMonths(viewYear, viewMonth, delta)
-    setViewYear(next.year)
-    setViewMonth(next.month)
-    ensureYearVisible(next.year)
+    setCalendar({ ...calendar, viewYear: next.year, viewMonth: next.month })
     setSelectedHoliday('all')
     setStatusMessage('')
-  }
-
-  function jumpToday(): void {
-    jumpToDate(now)
-  }
-
-  function selectDay(day: CalendarDay): void {
-    setSelectedDate(day.date)
-    setSelectedHoliday('all')
-    setStatusMessage('')
-
-    if (!day.isCurrentMonth) {
-      setViewYear(day.date.getFullYear())
-      setViewMonth(day.date.getMonth() + 1)
-      ensureYearVisible(day.date.getFullYear())
-    }
   }
 
   return (
@@ -613,7 +530,7 @@ export function CalendarApp(): React.ReactElement {
             </button>
           </div>
 
-          <button className="today-button" onClick={jumpToday}>
+          <button className="today-button" onClick={() => jumpToDate(todayKey)}>
             {text.today}
           </button>
         </header>
@@ -634,7 +551,7 @@ export function CalendarApp(): React.ReactElement {
 
           <div className="month-grid">
             {days.map((day) => {
-              const isSelected = isSameDate(day.date, selectedDate)
+              const isSelected = day.key === selectedDateKey
 
               return (
                 <button
@@ -650,21 +567,13 @@ export function CalendarApp(): React.ReactElement {
                     day.kind === 'workday' && 'is-workday',
                     isSelected && 'is-selected',
                   )}
-                  onClick={() => selectDay(day)}
+                  onClick={() => jumpToDate(todayKey, day.key)}
                 >
-                  {preferences.showBadges &&
-                    day.badge &&
-                    day.badge !== 'today' && (
-                      <span
-                        className={classNames(
-                          'day-badge',
-                          day.badge === 'rest' && 'badge-rest',
-                          day.badge === 'work' && 'badge-work',
-                        )}
-                      >
-                        {badgeText(day.badge)}
-                      </span>
-                    )}
+                  {preferences.showBadges && day.badge && (
+                    <span className={`day-badge badge-${day.badge}`}>
+                      {badgeText(day.badge)}
+                    </span>
+                  )}
                   <span className="day-number">{day.day}</span>
                   {preferences.showLunar && (
                     <span className="lunar-text">{day.lunar}</span>
@@ -678,8 +587,7 @@ export function CalendarApp(): React.ReactElement {
         <footer className="detail-panel">
           <div className="selection-summary">
             <span>
-              {selectedDate.getFullYear()}年{selectedDate.getMonth() + 1}月
-              {selectedDate.getDate()}日{' '}
+              {selected.year}年{selected.month}月{selected.day}日{' '}
               <span className="summary-lunar">
                 {selectedLunar.month}
                 {selectedLunar.day}
@@ -692,7 +600,7 @@ export function CalendarApp(): React.ReactElement {
                   ? '调休补班'
                   : selectedText !== selectedLunar.label
                     ? selectedText
-                    : availableYears[selectedDate.getFullYear()]?.length
+                    : availableYears[selected.year]?.length
                       ? '无特别放假或调休安排'
                       : '放假安排待公布 / 暂未收录'}
             </span>
@@ -710,8 +618,7 @@ export function CalendarApp(): React.ReactElement {
                     {almanacRecord.lunarDayLabel || selectedLunar.day}
                   </strong>
                   <span>
-                    {almanacRecord.ganzhiYear ||
-                      `${selectedDate.getFullYear()}${text.year}`}{' '}
+                    {almanacRecord.ganzhiYear || `${selected.year}${text.year}`}{' '}
                     {almanacRecord.zodiac || ''}
                   </span>
                 </div>
@@ -752,7 +659,7 @@ export function CalendarApp(): React.ReactElement {
             <summary>数据来源</summary>
             <p>
               {holidayData.years[viewYear]
-                ? '节假日数据：开源节假日库'
+                ? '节假日数据：lanceliao/china-holiday-calender（第三方整理）'
                 : availableYears[viewYear]
                   ? '节假日数据：内置放假安排'
                   : '当前年份暂无放假安排'}
@@ -763,6 +670,17 @@ export function CalendarApp(): React.ReactElement {
                 {new Date(holidayData.checkedAt).toLocaleDateString('zh-CN')}
               </p>
             )}
+            {holidayData.status === 'offline' && (
+              <p>本次检查失败，明天打开日历时会自动重试。</p>
+            )}
+            {!holidayData.persisted && (
+              <p>无法保存检查记录，重启后可能重新联网。</p>
+            )}
+            {sourceUrls.map((url) => (
+              <p key={url}>
+                通知原文：<span className="source-url">{url}</span>
+              </p>
+            ))}
           </details>
         </footer>
       </section>

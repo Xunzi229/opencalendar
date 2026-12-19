@@ -144,13 +144,14 @@ export function createHolidaySync(
   try {
     const saved = JSON.parse(storage.getItem(CACHE_KEY) ?? 'null')
     if (saved) {
+      const years = saved.feed ? parseHolidayFeed(saved.feed) : {}
       feed = saved.feed
       const timestamp = (value: unknown) =>
         typeof value === 'string' && Number.isFinite(Date.parse(value))
           ? value
           : null
       snapshot = {
-        years: feed ? parseHolidayFeed(feed) : {},
+        years,
         checkedAt: timestamp(saved.checkedAt),
         updatedAt: timestamp(saved.updatedAt),
         status:
@@ -216,7 +217,7 @@ export function createHolidaySync(
           }
           snapshot = {
             ...snapshot,
-            years: parseHolidayFeed(feed),
+            years: { ...snapshot.years, ...nextYears },
             updatedAt: current.toISOString(),
             status: 'ready',
           }

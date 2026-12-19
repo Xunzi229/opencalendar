@@ -105,7 +105,7 @@ test('断网保留成功缓存，失败当天包括重启不再联网', async ()
   assert.equal(restarted.read().status, 'offline')
 })
 
-test('新增年份不删除旧年份，无效更新不覆盖缓存', async () => {
+test('新增及混合更新仅覆盖有效年份，重启后保留合并结果', async () => {
   const store = storage()
   let date = new Date(2026, 8, 19)
   let data = feed
@@ -131,10 +131,41 @@ test('新增年份不删除旧年份，无效更新不覆盖缓存', async () =>
   const added = await sync.check()
   assert.deepEqual(Object.keys(added.years), ['2026', '2027'])
   date = new Date(2026, 8, 21)
+  data = {
+    Years: {
+      2026: [{ ...group, EndDate: 'broken' }],
+      2027: [{ ...data.Years[2027][0], EndDate: '2027-01-04' }],
+    },
+  }
+  const mixed = await sync.check()
+  assert.equal(mixed.status, 'ready')
+  assert.deepEqual(mixed.years[2026], added.years[2026])
+  assert.equal(mixed.years[2027][0].endDate, '2027-01-04')
+  assert.deepEqual(createHolidaySync(store).read().years, mixed.years)
+  date = new Date(2026, 8, 22)
   data = { Years: {} }
   const invalid = await sync.check()
   assert.equal(invalid.status, 'offline')
-  assert.deepEqual(invalid.years, added.years)
+  assert.deepEqual(invalid.years, mixed.years)
+})
+
+test('缓存年份损坏后离线检查，同日重启不再请求', async () => {
+  const store = storage()
+  store.setItem(
+    'calendar.holidays.v1',
+    JSON.stringify({ feed: { Years: { 2026: [] } } }),
+  )
+  let calls = 0
+  const request = async () => {
+    calls++
+    throw Error('offline')
+  }
+  const now = () => new Date(2026, 8, 20)
+  const first = await createHolidaySync(store, request, now).check()
+  assert.equal(first.status, 'offline')
+  const restarted = createHolidaySync(store, request, now)
+  assert.deepEqual(await restarted.check(), first)
+  assert.equal(calls, 1)
 })
 
 test('缓存损坏可恢复，存储不可写时提示且保持会话内限频', async () => {

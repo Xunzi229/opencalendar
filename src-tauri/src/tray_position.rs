@@ -1,3 +1,15 @@
+// Work areas can span fractional logical pixels on scaled displays.
+pub fn fit_size(
+  requested: (f64, f64),
+  work: (f64, f64),
+  gap: f64,
+) -> (f64, f64) {
+  (
+    requested.0.min((work.0 - 2.0 * gap).floor()),
+    requested.1.min((work.1 - 2.0 * gap).floor()),
+  )
+}
+
 // All inputs are physical desktop pixels. Work areas can have negative origins.
 #[cfg(any(target_os = "macos", test))]
 pub fn below_tray(
@@ -29,7 +41,34 @@ pub fn bottom_right(
 
 #[cfg(test)]
 mod tests {
-  use super::{below_tray, bottom_right};
+  use super::{below_tray, bottom_right, fit_size};
+
+  #[test]
+  fn leaves_normal_calendar_and_settings_sizes_unchanged() {
+    let work = (1920.0, 1040.0);
+    assert_eq!(fit_size((420.0, 540.0), work, 1.0), (420.0, 540.0));
+    assert_eq!(fit_size((580.0, 460.0), work, 12.0), (580.0, 460.0));
+  }
+
+  #[test]
+  fn fits_expanded_details_on_a_scaled_secondary_monitor() {
+    let work = (-1280.0, 0.0, 1280.0, 1040.0 / 1.5);
+    let size = fit_size((420.0, 800.0), (work.2, work.3), 1.0);
+    assert_eq!(size, (420.0, 691.0));
+    let (x, y) = bottom_right(size, work, 1.0);
+    assert_eq!(x, -421.0);
+    assert!(y >= 1.0);
+    assert_eq!(y + size.1 + 1.0, work.3);
+  }
+
+  #[test]
+  fn keeps_both_margins_on_a_narrow_retina_display() {
+    let (width, height) = fit_size((420.0, 700.0), (400.0, 600.0), 6.0);
+    assert_eq!((width, height), (388.0, 588.0));
+    let position = below_tray((750.0, 0.0, 48.0, 48.0), (width * 2.0, height * 2.0),
+      (0.0, 48.0, 800.0, 1200.0), 12.0);
+    assert_eq!(position, (12, 60));
+  }
 
   #[test]
   fn keeps_calendar_one_pixel_above_taskbar_after_resize() {

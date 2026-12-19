@@ -77,7 +77,11 @@ button:disabled {
   background: transparent;
 }
 [data-runtime='desktop'] .app-shell {
-  overflow: hidden;
+  /* Keep the observed calendar at its natural height when the native window is capped. */
+  max-height: 100vh;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  border-radius: var(--window-corner-radius);
 }
 [data-runtime='desktop'] .calendar-window {
   border: 0;
@@ -393,9 +397,10 @@ button:disabled {
   color: var(--calendar-muted-text);
   background: #86868b16;
 }
-.badge-today {
-  color: #fff;
-  background: #6297d3;
+.is-today .day-badge {
+  background: #fff;
+  top: -1px;
+  right: -1px;
 }
 .detail-panel {
   padding: 8px 20px 16px;
