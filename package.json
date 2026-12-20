@@ -3,6 +3,7 @@
   "version": "0.2.7",
   "description": "A desktop Chinese calendar app built with Tauri + React + TypeScript.",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "scripts": {
     "holidays": "node scripts/generate-holidays.mjs",
     "predev": "npm run holidays",
