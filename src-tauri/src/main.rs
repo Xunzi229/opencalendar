@@ -249,6 +249,11 @@ fn main() {
   let mut app = tauri::Builder::default()
     .on_window_event(|window, event| {
       if window.label() == "settings" && matches!(event, WindowEvent::Focused(false)) {
+        // WebView2 重建窗口时，旧的失焦通知可能在窗口重新获焦后才送达。
+        #[cfg(target_os = "windows")]
+        if window.is_focused().unwrap_or(false) {
+          return;
+        }
         let _ = window.hide();
       }
     })
