@@ -683,7 +683,8 @@ fn position_main_window(window: &WebviewWindow) -> tauri::Result<()> {
   #[cfg(target_os = "macos")]
   if window.is_visible().unwrap_or(false) {
     if let Some(monitor) = window.current_monitor()? {
-      fit_window(window, &monitor, requested, 6.0)?;
+      let work = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+      fit_window(window, (work.width, work.height), requested, 6.0)?;
     }
     return Ok(());
   }
@@ -692,12 +693,11 @@ fn position_main_window(window: &WebviewWindow) -> tauri::Result<()> {
 
 fn fit_window(
   window: &WebviewWindow,
-  monitor: &tauri::Monitor,
+  work: (f64, f64),
   requested: (f64, f64),
   gap: f64,
 ) -> tauri::Result<(f64, f64)> {
-  let work = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
-  let size = tray_position::fit_size(requested, (work.width, work.height), gap);
+  let size = tray_position::fit_size(requested, work, gap);
   let logical = LogicalSize::new(size.0, size.1);
   if window.outer_size()? != logical.to_physical::<u32>(window.scale_factor()?) {
     window.set_size(Size::Logical(logical))?;
@@ -747,9 +747,12 @@ fn position_window_near_tray(window: &WebviewWindow, requested: (f64, f64)) -> t
     return Ok(false);
   };
   let gap = if cfg!(target_os = "windows") { CALENDAR_TASKBAR_GAP } else { 6.0 };
-  let (width, height) = fit_window(window, &monitor, requested, gap)?;
   let scale = monitor.scale_factor();
   let area = monitor.work_area();
+  let available = tray_position::available_height(
+    origin_y, tray_height, area.position.y as f64, area.size.height as f64,
+  );
+  let (width, height) = fit_window(window, (area.size.width as f64 / scale, available / scale), requested, gap)?;
   let (x, y) = tray_position::near_tray(
     (origin_x, origin_y, tray_width, tray_height),
     (width * scale, height * scale),
@@ -801,7 +804,7 @@ fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -
   } else {
     WINDOW_MARGIN as f64
   };
-  let window_size = fit_window(window, &monitor, requested, gap)?;
+  let window_size = fit_window(window, (work_width, work_height), requested, gap)?;
   let (x, y) = tray_position::bottom_right(
     window_size,
     (work_x, work_y, work_width, work_height),

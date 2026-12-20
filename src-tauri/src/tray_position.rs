@@ -10,6 +10,14 @@ pub fn fit_size(
   )
 }
 
+// 自动隐藏的菜单栏或托盘溢出区可能占用工作区，展开时只使用图标一侧的空间。
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
+pub fn available_height(tray_y: f64, tray_height: f64, work_y: f64, work_height: f64) -> f64 {
+  let above = tray_y - work_y;
+  let below = work_y + work_height - (tray_y + tray_height);
+  above.max(below).min(work_height)
+}
+
 // All inputs are physical desktop pixels. Work areas can have negative origins.
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 pub fn near_tray(
@@ -45,7 +53,7 @@ pub fn bottom_right(
 
 #[cfg(test)]
 mod tests {
-  use super::{bottom_right, fit_size, near_tray};
+  use super::{available_height, bottom_right, fit_size, near_tray};
 
   #[test]
   fn leaves_normal_calendar_and_settings_sizes_unchanged() {
@@ -101,6 +109,18 @@ mod tests {
     let work = (0.0, 24.0, 1440.0, 876.0);
     assert_eq!(near_tray(tray, (420.0, 540.0), work, 6.0), (502, 30));
     assert_eq!(near_tray(tray, (420.0, 650.0), work, 6.0), (502, 30));
+  }
+
+  #[test]
+  fn expanded_calendar_keeps_clear_of_tray_inside_work_area() {
+    let work = (0.0, 0.0, 1024.0, 681.0);
+    for (tray_y, expected_y) in [(0.0, 26), (661.0, 6)] {
+      let height = available_height(tray_y, 20.0, work.1, work.3);
+      let size = fit_size((420.0, 720.0), (work.2, height), 6.0);
+      assert_eq!(size, (420.0, 649.0));
+      assert_eq!(near_tray((502.0, tray_y, 20.0, 20.0), size, work, 6.0), (302, expected_y));
+    }
+    assert_eq!(available_height(-24.0, 24.0, 0.0, 681.0), 681.0);
   }
 
   #[test]
