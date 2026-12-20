@@ -5,6 +5,7 @@ export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
 export interface CalendarPreferences {
   timeZone: string
   holidaysEnabled: boolean
+  removedAppleCalendarUrls: string[]
   autoCheckUpdates: boolean
   weekStart: WeekStart
   showLunar: boolean
@@ -21,6 +22,7 @@ export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
   timeZone: '',
   holidaysEnabled: true,
+  removedAppleCalendarUrls: [],
   autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
@@ -52,10 +54,13 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const value: unknown = JSON.parse(raw ?? 'null')
     if (!value || typeof value !== 'object') return { ...defaultPreferences }
     const record = value as Record<string, unknown>
-    const { trayStyle, trayFormat, trayClockFormat } = record
+    const { removedAppleCalendarUrls, trayStyle, trayFormat, trayClockFormat } = record
     return {
       timeZone: parseTimeZone(record.timeZone),
       holidaysEnabled: record.holidaysEnabled !== false,
+      removedAppleCalendarUrls: Array.isArray(removedAppleCalendarUrls) &&
+        removedAppleCalendarUrls.every(url => typeof url === 'string')
+        ? removedAppleCalendarUrls : [],
       autoCheckUpdates: record.autoCheckUpdates !== false,
       weekStart: record.weekStart === 'monday' ? 'monday' : 'sunday',
       showLunar:

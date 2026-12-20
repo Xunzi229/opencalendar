@@ -21,6 +21,7 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
 const defaults = {
   timeZone: '',
   holidaysEnabled: true,
+  removedAppleCalendarUrls: [],
   autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
@@ -32,6 +33,16 @@ const defaults = {
   trayBackground: '',
   trayForeground: '',
 }
+
+test('已移除的 Apple 预设只接受字符串数组，无效数据不影响其他偏好', () => {
+  const url = 'https://calendars.icloud.com/holidays/jp_ja.ics'
+  const saved = JSON.stringify({ removedAppleCalendarUrls: [url] })
+  assert.deepEqual(parsePreferences(saved).removedAppleCalendarUrls, [url])
+  for (const removedAppleCalendarUrls of [url, [url, null]]) {
+    const raw = JSON.stringify({ removedAppleCalendarUrls, holidaysEnabled: false })
+    assert.deepEqual(parsePreferences(raw), { ...defaults, holidaysEnabled: false })
+  }
+})
 
 test('时区与年度放假安排独立保存，未知时区跟随系统', () => {
   assert.deepEqual(parsePreferences('{"timeZone":"Asia/Shanghai","holidaysEnabled":false}'), {
