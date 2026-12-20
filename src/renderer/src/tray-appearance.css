@@ -44,7 +44,7 @@
   border: 1px solid var(--glass-edge);
   border-radius: 14px;
   background: var(--settings-lens);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--control-shadow);
   font-size: 12px;
 }
 .tray-styles button:hover {

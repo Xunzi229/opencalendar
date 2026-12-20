@@ -188,9 +188,7 @@ button.subscription-event:hover {
 .subscription-row .subscription-add {
   border-radius: 14px;
   padding-inline: 10px;
-  background: var(--settings-lens);
-  background-color: var(--calendar-blue-soft);
-  box-shadow: var(--glass-shadow);
+  background: var(--calendar-blue-soft);
   font-weight: 500;
 }
 .subscription-row .settings-text-button:hover:not(:disabled) {

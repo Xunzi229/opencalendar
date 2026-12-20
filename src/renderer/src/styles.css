@@ -577,7 +577,13 @@ button.day-cell:hover {
   --glass-shadow:
     inset 1px 1px 1px #fffffff0, inset -1px -1px 1px #ffffff85,
     0 1px 2px #20396613, 0 5px 13px -4px #38568126;
-  --settings-lens: linear-gradient(165deg, #ffffffe6, #ffffff57 58%, #ffffffb8);
+  --settings-lens: linear-gradient(155deg, #ffffffb8, #ffffff68);
+  --settings-action: #282936;
+  --settings-action-text: #fff;
+  --settings-toggle: #655acf;
+  --calendar-blue: #5145ae;
+  --calendar-blue-soft: #6253cc18;
+  --control-shadow: 0 1px 3px #20253d12, 0 0 0 1px #20253d0a;
   --settings-recess: inset 0 1px 3px #20365d21, 0 1px 1px var(--glass-edge);
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
@@ -596,7 +602,13 @@ button.day-cell:hover {
     --glass-shadow:
       inset 1px 1px 1px #ffffff2b, inset -1px -1px 1px #ffffff12,
       0 1px 2px #0002, 0 5px 13px -4px #0004;
-    --settings-lens: linear-gradient(165deg, #ffffff35, #ffffff13 58%, #ffffff26);
+    --settings-lens: linear-gradient(155deg, #ffffff24, #ffffff12);
+    --settings-action: #ecedf7;
+    --settings-action-text: #202130;
+    --settings-toggle: #8476e6;
+    --calendar-blue: #d0caff;
+    --calendar-blue-soft: #afa5ff24;
+    --control-shadow: 0 1px 3px #0002, 0 0 0 1px #ffffff12;
     --settings-recess: inset 0 1px 3px #0004, 0 1px 1px var(--glass-edge);
   }
 }
@@ -690,7 +702,7 @@ button.day-cell:hover {
   border-radius: 50%;
   background: var(--settings-lens);
   color: var(--calendar-muted-text);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--control-shadow);
 }
 .settings-close-button:hover:enabled {
   background-color: var(--glass-hover);
@@ -780,29 +792,22 @@ button.day-cell:hover {
   height: 31px;
   min-width: 66px;
   padding: 0 14px;
-  border: 1px solid var(--glass-edge);
   border-radius: 16px;
   background: var(--settings-lens);
   color: var(--calendar-text);
   font-size: 13px;
-  font-weight: 500;
-  box-shadow: var(--glass-shadow);
+  font-weight: 550;
+  box-shadow: var(--control-shadow);
 }
-.settings-button:hover:enabled {
+.settings-button:not(.primary):hover:enabled {
   background-color: var(--glass-hover);
 }
-.settings-button.primary, .settings-bottom-bar button {
-  color: #fff;
-  background:
-    radial-gradient(ellipse at 50% 115%, #70ecff8c, transparent 46%),
-    linear-gradient(#238bfa, #0064da 52%, #0057c9);
-  border-color: #0467de99;
-  box-shadow: inset 0 1px 1px #ffffff94, inset 0 -1px 2px #77ddff96,
-    0 1px 2px #072d7024, 0 4px 10px -2px #076de74d;
-  text-shadow: 0 1px 2px #003c9c7a;
+.settings-button.primary {
+  background: var(--settings-action);
+  color: var(--settings-action-text);
 }
-.settings-button.primary:hover:enabled, .settings-bottom-bar button:hover:enabled {
-  filter: brightness(1.07);
+.settings-button.primary:hover:enabled {
+  background-color: color-mix(in srgb, var(--settings-action) 88%, var(--settings-action-text));
 }
 .settings-text-button, .settings-startup-error button {
   color: var(--calendar-blue);
@@ -817,20 +822,18 @@ button.day-cell:hover {
   height: 24px;
   padding: 2px;
   border-radius: 12px;
-  background: linear-gradient(#13396c26, transparent 50%, #fff3), var(--switch-off);
-  box-shadow: var(--settings-recess);
+  background: var(--switch-off);
 }
 .settings-switch[aria-checked='true'] {
-  background-color: #007aff;
-  box-shadow: var(--settings-recess), 0 2px 7px #007aff30;
+  background-color: var(--settings-toggle);
 }
 .settings-switch > span {
   display: block;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: radial-gradient(circle at 42% 32%, #fff 22%, #e6f1ff 65%, #fff 86%);
-  box-shadow: inset 0 0 0 1px #fff, 0 1px 4px #15253a55;
+  background: #fff;
+  box-shadow: 0 1px 3px #19173533;
   transition: transform 220ms cubic-bezier(.2, .8, .3, 1.2);
 }
 .settings-switch[aria-checked='true'] > span {
@@ -876,7 +879,7 @@ button.day-cell:hover {
 .week-start button[aria-pressed='true'], .tray-clock-formats button[aria-pressed='true'] {
   background: var(--settings-lens);
   color: var(--calendar-blue);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--control-shadow);
 }
 .settings-preview .week-day {
   color: var(--calendar-muted-text);
