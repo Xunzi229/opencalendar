@@ -392,11 +392,10 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     IconMenuItem::with_id(app, id, label, true, Some(icon), None::<&str>)
   };
   let show = item("show", "显示日历", include_bytes!("../icons/menu/show.png"))?;
-  let hide = item("hide", "隐藏日历", include_bytes!("../icons/menu/hide.png"))?;
   let settings = item("settings", "设置…", include_bytes!("../icons/menu/settings.png"))?;
   let quit = item("quit", "退出 OpenCalendar", include_bytes!("../icons/menu/quit.png"))?;
   let divider = PredefinedMenuItem::separator(app)?;
-  let menu = Menu::with_items(app, &[&show, &hide, &settings, &divider, &quit])?;
+  let menu = Menu::with_items(app, &[&show, &settings, &divider, &quit])?;
   let app_handle = app.handle().clone();
   let today = *app.state::<Arc<AppState>>().icon_date.lock().unwrap();
   let icon = date_icon::for_day(today.day())?;
@@ -409,7 +408,6 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   tray_builder
     .on_menu_event(move |app, event| match event.id.as_ref() {
       "show" => show_main_window(app, None),
-      "hide" => hide_main_window(app),
       "settings" => {
         let _ = open_settings_window(app, false);
       }

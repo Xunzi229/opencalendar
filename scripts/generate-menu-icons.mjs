@@ -9,7 +9,6 @@ const icons = {
     <rect x="3.5" y="4.5" width="9" height="8" rx="1.5" stroke-width="1.3"/>
     <path d="M5.8 3.2V5M10.2 3.2V5M4 7H12" stroke-width="1.3"/>
     <path d="M6 9.7H6.3M9 9.7H9.3"/>`],
-  hide: ['#46b6ff', '#0865df', '<path d="M4 5L8 9L12 5M4 12H12"/>'],
   settings: ['#98a7bc', '#4b586d', `
     <path stroke="none" fill="#fff" fill-rule="evenodd" d="
       M7 2.5H9L9.4 4L10 4.3L11.2 3.4L12.6 4.8L11.7 6L12 6.6L13.5 7
