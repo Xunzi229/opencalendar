@@ -247,6 +247,11 @@ fn main() {
 
   #[allow(unused_mut)]
   let mut app = tauri::Builder::default()
+    .on_window_event(|window, event| {
+      if window.label() == "settings" && matches!(event, WindowEvent::Focused(false)) {
+        let _ = window.hide();
+      }
+    })
     .setup(|app| {
       let state = initialize_state(app)?;
       app.manage(Arc::new(state));
