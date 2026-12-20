@@ -1,12 +1,18 @@
+export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
+
 export interface CalendarPreferences {
   showLunar: boolean
   showBadges: boolean
+  trayStyle: TrayStyle
+  trayFormat: string
 }
 
 export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
   showLunar: true,
   showBadges: true,
+  trayStyle: 'original',
+  trayFormat: '',
 }
 
 export function parsePreferences(raw: string | null): CalendarPreferences {
@@ -14,11 +20,15 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const value: unknown = JSON.parse(raw ?? 'null')
     if (!value || typeof value !== 'object') return { ...defaultPreferences }
     const record = value as Record<string, unknown>
+    const { trayStyle, trayFormat } = record
     return {
       showLunar:
         typeof record.showLunar === 'boolean' ? record.showLunar : true,
       showBadges:
         typeof record.showBadges === 'boolean' ? record.showBadges : true,
+      trayStyle: trayStyle === 'day' || trayStyle === 'monthDay' || trayStyle === 'weekday'
+        ? trayStyle : 'original',
+      trayFormat: typeof trayFormat === 'string' && trayFormat.length <= 32 ? trayFormat : '',
     }
   } catch {
     return { ...defaultPreferences }

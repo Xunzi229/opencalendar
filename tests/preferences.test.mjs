@@ -18,17 +18,41 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
     `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
   )
 
+const defaults = {
+  showLunar: true,
+  showBadges: true,
+  trayStyle: 'original',
+  trayFormat: '',
+}
+
 test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
   for (const raw of [null, 'broken', 'null', '42', '[]', '{}']) {
-    assert.deepEqual(parsePreferences(raw), {
-      showLunar: true,
-      showBadges: true,
-    })
+    assert.deepEqual(parsePreferences(raw), defaults)
   }
   assert.deepEqual(
     parsePreferences('{"showLunar":false,"showBadges":"false"}'),
-    { showLunar: false, showBadges: true },
+    { ...defaults, showLunar: false },
   )
+})
+
+test('托盘样式和日期格式独立读取，无效字段单独恢复默认值', () => {
+  for (const trayStyle of ['original', 'day', 'monthDay', 'weekday']) {
+    const raw = JSON.stringify({ trayStyle, trayFormat: 'M月D日 ddd' })
+    assert.deepEqual(parsePreferences(raw), {
+      ...defaults, trayStyle, trayFormat: 'M月D日 ddd',
+    })
+  }
+  assert.deepEqual(
+    parsePreferences('{"trayStyle":"unknown","trayFormat":"YYYY/MM/DD"}'),
+    { ...defaults, trayFormat: 'YYYY/MM/DD' },
+  )
+  assert.deepEqual(
+    parsePreferences('{"trayStyle":"weekday","trayFormat":42}'),
+    { ...defaults, trayStyle: 'weekday' },
+  )
+  const limit = '日'.repeat(32)
+  assert.equal(parsePreferences(JSON.stringify({ trayFormat: limit })).trayFormat, limit)
+  assert.equal(parsePreferences(JSON.stringify({ trayFormat: limit + '日' })).trayFormat, '')
 })
 
 test('单项设置保留其他选项，保存成功才广播更新', () => {
@@ -45,9 +69,14 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
     dispatchEvent: (event) => notifications.push(event.type),
   }
   try {
-    savePreferences({ showBadges: false })
-    assert.deepEqual(readPreferences(), { showLunar: false, showBadges: false })
+    const tray = { trayStyle: 'monthDay', trayFormat: 'M月D日 ddd' }
+    savePreferences(tray)
+    assert.deepEqual(readPreferences(), { ...defaults, ...tray, showLunar: false })
     assert.deepEqual(notifications, ['calendar-preferences-changed'])
+    savePreferences({ showBadges: false })
+    const saved = { ...tray, showLunar: false, showBadges: false }
+    assert.deepEqual(readPreferences(), saved)
+    assert.equal(notifications.length, 2)
     globalThis.window.localStorage.setItem = () => {
       throw new Error('Storage unavailable')
     }
@@ -55,8 +84,8 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
       () => savePreferences({ showLunar: true }),
       /Storage unavailable/,
     )
-    assert.deepEqual(readPreferences(), { showLunar: false, showBadges: false })
-    assert.equal(notifications.length, 1)
+    assert.deepEqual(readPreferences(), saved)
+    assert.equal(notifications.length, 2)
   } finally {
     globalThis.window = originalWindow
   }
@@ -70,7 +99,7 @@ test('无法读取本地存储时月历仍可使用默认设置', () => {
     },
   }
   try {
-    assert.deepEqual(readPreferences(), { showLunar: true, showBadges: true })
+    assert.deepEqual(readPreferences(), defaults)
   } finally {
     globalThis.window = originalWindow
   }

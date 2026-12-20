@@ -10,6 +10,7 @@ import { desktopApi, isTauriRuntime } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
 import { usePreferences } from './usePreferences'
+import { formatTrayDate, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
@@ -75,6 +76,21 @@ export function CalendarApp(): React.ReactElement {
   })
   const [almanacRecord, setAlmanacRecord] = useState<AlmanacRecord | null>(null)
   const [almanacRevision, setAlmanacRevision] = useState(0)
+
+  const { trayStyle, trayFormat } = preferences
+  const customTray = useRef(false)
+  useEffect(() => {
+    if (!isTauriRuntime()) return
+    // 默认图标由原生端随日期更新，仅从自定义切回时需要主动恢复。
+    const custom = trayStyle !== 'original' || !!trayFormat
+    if (!custom && !customTray.current) return
+    customTray.current = custom
+    const date = parseDate(todayKey)
+    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date)
+    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date)).catch(() => {
+      setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
+    })
+  }, [todayKey, trayStyle, trayFormat])
 
   const closeMenus = useCallback((): void => {
     setMenu(null)

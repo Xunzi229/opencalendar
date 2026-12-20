@@ -296,6 +296,7 @@ fn main() {
       set_autostart_enabled,
       close_current_window,
       open_settings,
+      set_tray_appearance,
       report_calendar_size,
       subscription::fetch_holiday_calendar,
       get_almanac
@@ -710,6 +711,17 @@ fn position_window_near_tray(window: &WebviewWindow, requested: (f64, f64)) -> t
   #[cfg(target_os = "macos")]
   let position = Position::Logical(LogicalPosition::new(x as f64 / scale, y as f64 / scale));
   Ok(window.set_position(position).is_ok())
+}
+
+#[tauri::command]
+fn set_tray_appearance(app: AppHandle, png: Option<Vec<u8>>, tooltip: String) -> Result<(), String> {
+  let icon = match png {
+    Some(bytes) => tauri::image::Image::from_bytes(&bytes),
+    None => date_icon::for_day(Local::now().day()),
+  }.map_err(|error| error.to_string())?;
+  let tray = app.tray_by_id("calendar-tray").ok_or("找不到日历托盘")?;
+  tray.set_icon(Some(icon)).map_err(|error| error.to_string())?;
+  tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string())
 }
 
 fn update_date_icon(app: &AppHandle) {

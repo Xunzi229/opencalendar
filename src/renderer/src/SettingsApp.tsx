@@ -5,6 +5,7 @@ import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
 import { SubscriptionSettings } from './SubscriptionSettings'
+import { TrayAppearance } from './TrayAppearance'
 import { version } from '../../../package.json'
 
 type SettingsPage = 'appearance' | 'subscriptions' | 'almanac' | 'startup' | 'about'
@@ -193,13 +194,10 @@ export function SettingsApp(): React.ReactElement {
     }
   }, [loadApiKey])
 
-  function updatePreference(
-    key: keyof CalendarPreferences,
-    enabled: boolean,
-  ): void {
+  function updatePreference(patch: Partial<CalendarPreferences>): void {
     try {
-      savePreferences({ [key]: enabled })
-      setPreferenceMessage('已保存，日历显示已同步更新')
+      savePreferences(patch)
+      setPreferenceMessage('已保存个性化设置')
     } catch {
       setPreferenceMessage('保存失败，请检查本地存储后重试')
     }
@@ -378,13 +376,18 @@ export function SettingsApp(): React.ReactElement {
                     aria-labelledby={`preference-${key}`}
                     aria-describedby={`preference-${key}-hint`}
                     aria-checked={preferences[key]}
-                    onClick={() => updatePreference(key, !preferences[key])}
+                    onClick={() => updatePreference({ [key]: !preferences[key] })}
                   >
                     <span />
                   </button>
                 </div>
               ))}
             </section>
+            <TrayAppearance
+              style={preferences.trayStyle}
+              format={preferences.trayFormat}
+              onChange={updatePreference}
+            />
             <p className="settings-footnote" role="status">
               {preferenceMessage || '更改会自动保存，并同步到月历。'}
             </p>

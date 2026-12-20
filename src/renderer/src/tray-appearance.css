@@ -1,0 +1,67 @@
+.settings-group.settings-appearance-group {
+  padding-block: 10px;
+}
+.settings-group.tray-appearance {
+  margin-top: 10px;
+  padding-block: 0;
+}
+.tray-appearance + .settings-footnote {
+  margin-top: 6px;
+}
+.tray-appearance summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  color: var(--calendar-muted-text);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.tray-appearance summary::-webkit-details-marker {
+  display: none;
+}
+.tray-appearance summary strong {
+  margin-right: auto;
+  color: var(--calendar-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.tray-appearance[open] .select-caret {
+  transform: translateY(2px) rotate(-45deg);
+}
+.tray-styles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 3px 0 12px;
+}
+.tray-styles button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 7px 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--calendar-muted-surface);
+  font-size: 12px;
+}
+.tray-styles button:hover {
+  background: var(--glass-hover);
+}
+.tray-styles button[aria-pressed='true'] {
+  color: var(--calendar-blue);
+  border-color: currentColor;
+  background: var(--calendar-blue-soft);
+}
+.tray-appearance input {
+  margin-block: 6px;
+}
+.tray-appearance output {
+  display: block;
+  overflow-wrap: anywhere;
+  color: var(--calendar-blue);
+}
+.tray-appearance .settings-hint {
+  margin-bottom: 12px;
+}
