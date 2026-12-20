@@ -1,8 +1,12 @@
-.time-zone-setting select {
+.time-zone-picker {
+  position: relative;
+  width: 76%;
   min-width: 0;
-  max-width: 76%;
-  height: 30px;
-  padding-inline: 10px;
+}
+.time-zone-picker input {
+  width: 100%;
+  height: 32px;
+  padding: 0 112px 0 10px;
   border: 1px solid var(--glass-edge);
   border-radius: 10px;
   background: var(--settings-lens);
@@ -12,6 +16,64 @@
   text-overflow: ellipsis;
   cursor: pointer;
 }
-.time-zone-setting select:hover {
-  background-color: var(--glass-hover);
+.time-zone-picker input:focus {
+  padding-right: 30px;
+  background-color: var(--field-surface);
+  cursor: text;
+}
+.time-zone-picker > button, #time-zone-offset {
+  position: absolute;
+  inset-block: 0;
+  display: grid;
+  place-items: center;
+  color: var(--calendar-muted-text);
+}
+.time-zone-picker > button {
+  right: 0;
+  width: 30px;
+}
+.time-zone-picker:focus-within .select-caret {
+  transform: translateY(2px) rotate(-45deg);
+}
+#time-zone-offset {
+  right: 30px;
+  pointer-events: none;
+}
+#time-zone-offset, #time-zone-list [role='option'] span:last-child {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--calendar-muted-text);
+}
+#time-zone-list {
+  left: auto;
+  right: 0;
+  width: 120%;
+  max-height: min(166px, 36vh);
+}
+#time-zone-list [role='option'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#time-zone-list [role='option'] span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#time-zone-list [aria-selected='true'] {
+  color: var(--calendar-blue);
+  font-weight: 600;
+}
+#time-zone-list .is-active, #time-zone-list [role='option']:hover {
+  background: var(--calendar-blue-soft);
+}
+#time-zone-list [role='status'] {
+  padding: 10px;
+  text-align: center;
+  color: var(--calendar-muted-text);
 }

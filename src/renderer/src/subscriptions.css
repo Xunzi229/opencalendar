@@ -195,6 +195,20 @@ button.subscription-event:hover {
 .subscription-row .settings-text-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--calendar-blue) 14%, transparent);
 }
+.subscription-row .preset-remove {
+  color: var(--calendar-muted-text);
+}
+.subscription-row .preset-remove:hover:enabled {
+  background: var(--calendar-red-soft);
+  color: var(--calendar-red);
+}
+.removed-presets summary {
+  width: fit-content;
+  margin: 10px 2px 6px;
+  color: var(--calendar-muted-text);
+  font-size: 12px;
+  cursor: pointer;
+}
 .subscription-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -260,7 +274,7 @@ button.subscription-event:hover {
   .subscription-row .settings-text-button span {
     display: none;
   }
-  .subscription-row .settings-text-button:not(.subscription-add) {
+  .subscription-row .settings-text-button:has(svg) {
     width: 28px;
   }
 }

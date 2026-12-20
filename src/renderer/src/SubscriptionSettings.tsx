@@ -7,6 +7,7 @@ type Draft = Pick<Subscription, 'name' | 'url' | 'color'> & { editing: boolean }
 const iconPaths = {
   refresh: 'M16 8h5V3M21 8a9 9 0 1 0 0 8',
   edit: 'm14 5 5 5M4 15 16 3a1.5 1.5 0 0 1 2 0l3 3a1.5 1.5 0 0 1 0 2L9 20l-6 1Z',
+  remove: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12h8',
   check: 'm5 12 4 4L19 6',
 }
 
@@ -22,9 +23,13 @@ function SubscriptionIcon({ name }: { name: keyof typeof iconPaths }) {
 export function SubscriptionSettings({
   onBusyChange,
   timeZone,
+  removedPresets,
+  onRemovedPresetsChange,
 }: {
   onBusyChange: (busy: boolean) => void
   timeZone: string
+  removedPresets: string[]
+  onRemovedPresetsChange: (urls: string[]) => void
 }): React.ReactElement {
   const items = useSubscriptions()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -32,7 +37,9 @@ export function SubscriptionSettings({
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const available = appleCalendars.filter(({ url }) => !items.some((item) => item.url === url))
+  const presets = appleCalendars.filter(({ url }) => !items.some((item) => item.url === url))
+  const available = presets.filter(({ url }) => !removedPresets.includes(url))
+  const removed = presets.filter(({ url }) => removedPresets.includes(url))
 
   function showEditor(next: Draft | null, remove = false) {
     setDraft(next)
@@ -246,26 +253,54 @@ export function SubscriptionSettings({
           ))}
         </section>
       )}
+      {items.length > 0 && presets.length > 0 && <h3>Apple 节假日日历</h3>}
       {available.length > 0 && (
-        <>
-          {items.length > 0 && <h3>Apple 节假日日历</h3>}
-          <section className="subscription-list settings-group" aria-label="Apple 节假日日历">
-            {available.map((source) => (
-              <div className="subscription-row" key={source.url}>
-                <span className="subscription-dot" style={{ backgroundColor: source.color }} />
-                <span className="subscription-name">{source.name}</span>
+        <section className="subscription-list settings-group" aria-label="Apple 节假日日历">
+          {available.map((source) => (
+            <div className="subscription-row" key={source.url}>
+              <span className="subscription-dot" style={{ backgroundColor: source.color }} />
+              <span className="subscription-name">{source.name}</span>
+              <button
+                className="settings-text-button subscription-add"
+                aria-label={`订阅${source.name}`}
+                disabled={!!pending}
+                onClick={() => void applyChange(source.url, () => subscriptions.add(source), `已添加${source.name}`)}
+              >
+                {pending === source.url ? '正在读取…' : '＋ 订阅'}
+              </button>
+              <button
+                className="settings-text-button preset-remove"
+                aria-label={`移除${source.name}预设`}
+                title="从预设列表移除"
+                disabled={!!pending}
+                onClick={() => onRemovedPresetsChange([...removedPresets, source.url])}
+              >
+                <SubscriptionIcon name="remove" />
+                <span>移除</span>
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
+      {removed.length > 0 && (
+        <details className="removed-presets">
+          <summary>已移除的预设（{removed.length}）</summary>
+          <section className="subscription-list settings-group" aria-label="已移除的预设">
+            {removed.map(({ url, name }) => (
+              <div className="subscription-row" key={url}>
+                <span className="subscription-name">{name}</span>
                 <button
-                  className="settings-text-button subscription-add"
-                  aria-label={`订阅${source.name}`}
+                  className="settings-text-button"
+                  aria-label={`恢复${name}预设`}
                   disabled={!!pending}
-                  onClick={() => void applyChange(source.url, () => subscriptions.add(source), `已添加${source.name}`)}
+                  onClick={() => onRemovedPresetsChange(removedPresets.filter(item => item !== url))}
                 >
-                  {pending === source.url ? '正在读取…' : '＋ 订阅'}
+                  恢复
                 </button>
               </div>
             ))}
           </section>
-        </>
+        </details>
       )}
       <p className="settings-footnote">订阅只读，无需登录 Apple 账户。覆盖年份由订阅源提供。</p>
     </div>

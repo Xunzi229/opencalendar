@@ -366,7 +366,11 @@ export function SettingsApp(): React.ReactElement {
               className="settings-group settings-appearance-group"
               aria-label="日历显示"
             >
-              <TimeZoneSetting timeZone={timeZone} onChange={value => updatePreference({ timeZone: value })} />
+              <TimeZoneSetting
+                timeZone={timeZone}
+                offsetMinutes={clock.offsetMinutes}
+                onChange={value => updatePreference({ timeZone: value })}
+              />
               {(
                 [
                   ['showLunar', '显示农历', '在日期下方显示农历或内置节日名称'],
@@ -439,7 +443,12 @@ export function SettingsApp(): React.ReactElement {
               </button>
             </section>
             {preferenceMessage && <p role="alert" className="settings-feedback" data-status="error">{preferenceMessage}</p>}
-            <SubscriptionSettings timeZone={timeZone} onBusyChange={setSubscriptionBusy} />
+            <SubscriptionSettings
+              timeZone={timeZone}
+              onBusyChange={setSubscriptionBusy}
+              removedPresets={preferences.removedAppleCalendarUrls}
+              onRemovedPresetsChange={removedAppleCalendarUrls => updatePreference({ removedAppleCalendarUrls })}
+            />
           </div>
           <div
             className="settings-page"
