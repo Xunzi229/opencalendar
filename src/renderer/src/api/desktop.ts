@@ -9,7 +9,7 @@ import type { ClockSnapshot } from '../../../shared/clock/types'
 
 export interface DesktopApi {
   fetchHolidayCalendar(url: string): Promise<string>
-  openSubscriptions(): Promise<void>
+  openSettings(subscriptions: boolean): Promise<void>
   onShowSubscriptions(listener: () => void): () => void
   getAlmanac(date: string): Promise<AlmanacResult>
   getClockSnapshot(): Promise<ClockSnapshot>
@@ -75,8 +75,8 @@ function subscribe<T>(
 }
 
 const browserDesktopApi: DesktopApi = {
-  async openSubscriptions() {
-    window.location.assign('./?view=settings&page=subscriptions')
+  async openSettings(subscriptions) {
+    window.location.assign(subscriptions ? './?view=settings&page=subscriptions' : './?view=settings')
   },
   onShowSubscriptions() {
     return () => {}
@@ -172,8 +172,8 @@ const browserDesktopApi: DesktopApi = {
 }
 
 const tauriDesktopApi: DesktopApi = {
-  openSubscriptions() {
-    return invoke('open_subscriptions')
+  openSettings(subscriptions) {
+    return invoke('open_settings', { subscriptions })
   },
   onShowSubscriptions(listener) {
     return subscribe<void>('show-subscriptions', listener)

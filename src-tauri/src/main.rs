@@ -16,9 +16,10 @@ use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use reqwest::Client;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+#[cfg(not(target_os = "windows"))]
+use tauri::LogicalPosition;
 use tauri::{
   menu::{Menu, MenuItem},
-  LogicalPosition,
   Position,
   Rect,
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -27,6 +28,8 @@ use tauri::{
 
 const CLOCK_POLL_INTERVAL_SECONDS: u64 = 30;
 const WINDOW_MARGIN: i32 = 12;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+const POPUP_CORNER_RADIUS: f64 = 28.0;
 const CALENDAR_TASKBAR_GAP: f64 = 1.0;
 const DEFAULT_WINDOW_WIDTH: i32 = 420;
 const DEFAULT_WINDOW_HEIGHT: i32 = 540;
@@ -228,13 +231,10 @@ async fn get_almanac(
 fn main() {
   #[allow(unused_mut)]
   let mut context = tauri::generate_context!();
-  // The sliding surface needs a transparent native backdrop, including its
-  // rounded corners. macOS configures this through NSWindow when showing.
   #[cfg(any(target_os = "windows", target_os = "linux"))]
   if let Some(window) = context.config_mut().app.windows.iter_mut().find(|window| window.label == "main") {
     window.transparent = true;
-    // The WebView owns the popup outline. Windows native shadows add a 1px
-    // white frame; a compositor frame must not sit behind the CSS corners.
+    // Windows 无边框窗口开启原生阴影会留下 1px 白边。
     window.shadow = false;
   }
 
@@ -247,6 +247,8 @@ fn main() {
       start_clock_broadcast(app.handle().clone());
 
       if let Some(window) = app.get_webview_window("main") {
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        install_popup_glass(&window);
         let app_handle = app.handle().clone();
         window.on_window_event(move |event| {
           let WindowEvent::Focused(focused) = event else {
@@ -293,7 +295,7 @@ fn main() {
       is_autostart_enabled,
       set_autostart_enabled,
       close_current_window,
-      open_subscriptions,
+      open_settings,
       report_calendar_size,
       subscription::fetch_holiday_calendar,
       get_almanac
@@ -308,6 +310,10 @@ fn main() {
 
   app.run(|app, event| {
     if matches!(event, tauri::RunEvent::Resumed) {
+      // Linux 冷启动时可能先收到 Resumed，首次图标由 setup 创建托盘时设置。
+      if app.try_state::<Arc<AppState>>().is_none() {
+        return;
+      }
       update_date_icon(app);
       let _ = app.emit("clock-changed", read_clock_snapshot());
     }
@@ -417,7 +423,6 @@ fn show_main_window(app: &AppHandle) {
 
     let _ = position_main_window(&window);
     update_date_icon(app);
-    prepare_popup_window(&window);
     let _ = window.show();
     // 窗口必须成为 key window，点击别处或切换应用才会触发失焦隐藏。
     let _ = window.set_focus();
@@ -433,12 +438,13 @@ fn hide_main_window(app: &AppHandle) {
   }
 }
 
-// Windows 上从同步 IPC 命令创建 WebView2 窗口会阻塞事件循环。
-#[tauri::command]
-async fn open_subscriptions(window: WebviewWindow) -> Result<(), String> {
+// Linux 必须在 GTK 主线程读取工作区，Windows 需要异步创建 WebView2 窗口。
+#[cfg_attr(target_os = "linux", tauri::command)]
+#[cfg_attr(not(target_os = "linux"), tauri::command(async))]
+fn open_settings(window: WebviewWindow, subscriptions: bool) -> Result<(), String> {
   let app = window.app_handle();
-  open_settings_window(app, true).map_err(|error| error.to_string())?;
-  // 立即点击订阅时，日历还在失焦保护期内，不会自动收起。
+  open_settings_window(app, subscriptions).map_err(|error| error.to_string())?;
+  // 立即进入设置时，日历还在失焦保护期内，不会自动收起。
   if window.is_visible().unwrap_or(false) {
     hide_main_window(app);
   }
@@ -455,7 +461,6 @@ fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<(
     build_settings_window(app, subscriptions)?
   };
   let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
-  prepare_popup_window(&window);
   window.show()?;
   window.set_focus()
 }
@@ -479,14 +484,15 @@ fn build_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<
   .skip_taskbar(true)
   .visible(false);
 
-  // Match the calendar: CSS owns the complete outline on every platform.
-  // macOS clears the NSWindow/WKWebView background in prepare_popup_window.
   #[cfg(any(target_os = "windows", target_os = "linux"))]
   {
     builder = builder.transparent(true);
   }
 
-  builder.build()
+  let window = builder.build()?;
+  #[cfg(any(target_os = "macos", target_os = "windows"))]
+  install_popup_glass(&window);
+  Ok(window)
 }
 
 fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
@@ -521,21 +527,83 @@ fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
   }
 }
 
-fn prepare_popup_window(window: &WebviewWindow) {
-  #[cfg(target_os = "macos")]
-  configure_popup_window(window);
-  #[cfg(not(target_os = "macos"))]
-  let _ = window;
+#[cfg(target_os = "windows")]
+fn install_popup_glass(window: &WebviewWindow) {
+  use std::cell::Cell;
+  use tauri::window::{Color, Effect, EffectsBuilder};
+
+  let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return; };
+  // Acrylic 覆盖整个 HWND，必须先裁掉 CSS 圆角之外的底板。
+  if !set_popup_region(window, size, scale) {
+    return;
+  }
+  let _ = window.set_effects(
+    EffectsBuilder::new().effect(Effect::Acrylic).color(Color(247, 249, 255, 145)).build(),
+  );
+
+  let current = Cell::new((size, scale));
+  let popup = window.clone();
+  window.on_window_event(move |event| {
+    let (size, scale) = match event {
+      WindowEvent::Resized(size) => (*size, current.get().1),
+      WindowEvent::ScaleFactorChanged { scale_factor, new_inner_size, .. } => (*new_inner_size, *scale_factor),
+      _ => return,
+    };
+    if current.replace((size, scale)) != (size, scale) {
+      set_popup_region(&popup, size, scale);
+    }
+  });
+}
+
+#[cfg(target_os = "windows")]
+fn set_popup_region(window: &WebviewWindow, size: tauri::PhysicalSize<u32>, scale: f64) -> bool {
+  use std::ffi::c_void;
+
+  #[link(name = "gdi32")]
+  extern "system" {
+    fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) -> *mut c_void;
+    fn DeleteObject(object: *mut c_void) -> i32;
+  }
+  #[link(name = "user32")]
+  extern "system" {
+    fn SetWindowRgn(hwnd: *mut c_void, region: *mut c_void, redraw: i32) -> i32;
+  }
+
+  let Ok(hwnd) = window.hwnd() else { return false; };
+  let diameter = (POPUP_CORNER_RADIUS * 2.0 * scale).round() as i32;
+  unsafe {
+    // GDI 生成的圆角区域不包含右、下边缘，补回最后一列和一行。
+    let region = CreateRoundRectRgn(0, 0, size.width as i32 + 1, size.height as i32 + 1, diameter, diameter);
+    if region.is_null() {
+      return false;
+    }
+    // 成功后由系统接管区域句柄。
+    if SetWindowRgn(hwnd.0, region, 1) == 0 {
+      DeleteObject(region);
+      return false;
+    }
+  }
+  true
 }
 
 #[cfg(target_os = "macos")]
-fn configure_popup_window(window: &WebviewWindow) {
+fn install_popup_glass(window: &WebviewWindow) {
+  use tauri::window::{Effect, EffectState, EffectsBuilder};
+
   let window = window.clone();
   run_on_main(move || {
     let Some(ns_window) = ns_window(&window) else {
       return;
     };
     configure_ns_window(&ns_window);
+    // 每次调用都会插入一个 NSVisualEffectView，只在创建窗口时安装。
+    let _ = window.set_effects(
+      EffectsBuilder::new()
+        .effect(Effect::Popover)
+        .state(EffectState::Active)
+        .radius(POPUP_CORNER_RADIUS)
+        .build(),
+    );
   });
 }
 
@@ -573,10 +641,6 @@ where
 
 #[cfg(target_os = "macos")]
 fn round_window_corners(ns_window: &objc2_app_kit::NSWindow) {
-  // Calendar and settings both use CSS corners. Do not overlay a second
-  // native radius or shadow with a different outline.
-  let corner_radius = 0.0;
-
   ns_window.setOpaque(false);
   ns_window.setBackgroundColor(Some(&objc2_app_kit::NSColor::clearColor()));
   ns_window.setHasShadow(false);
@@ -584,23 +648,23 @@ fn round_window_corners(ns_window: &objc2_app_kit::NSWindow) {
   let Some(content) = ns_window.contentView() else {
     return;
   };
-  round_view(&content, corner_radius);
+  content.setWantsLayer(true);
+  if let Some(layer) = content.layer() {
+    layer.setCornerRadius(POPUP_CORNER_RADIUS);
+    layer.setMasksToBounds(true);
+  }
+  clear_webview_background(&content);
   let subviews = content.subviews();
   for index in 0..subviews.count() {
-    round_view(&subviews.objectAtIndex(index), corner_radius);
+    clear_webview_background(&subviews.objectAtIndex(index));
   }
   ns_window.invalidateShadow();
 }
 
 #[cfg(target_os = "macos")]
-fn round_view(view: &objc2_app_kit::NSView, radius: f64) {
-  view.setWantsLayer(true);
-  if let Some(layer) = view.layer() {
-    layer.setCornerRadius(radius);
-    layer.setMasksToBounds(true);
-  }
-
-  if !view.class().name().to_bytes().windows(9).any(|name| name == b"WKWebView") {
+fn clear_webview_background(view: &objc2_app_kit::NSView) {
+  use objc2::runtime::NSObjectProtocol;
+  if !view.isKindOfClass(objc2::class!(WKWebView)) {
     return;
   }
 

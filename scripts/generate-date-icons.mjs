@@ -17,6 +17,19 @@ const digits = [
   'M25 36C-4 28 3 3 25 4C47 3 54 28 25 36C-7 44 0 74 25 73C50 74 57 44 25 36Z',
   'M8 68C40 82 49 46 44 19C39 -7 3 -1 4 24C5 47 38 46 44 28',
 ]
+// A 12 × 18 grid keeps the same stroke and proportions for one or two tray digits.
+const trayDigits = [
+  'M6 1.45C2.9 1.45 1.5 4.2 1.5 9S2.9 16.55 6 16.55S10.5 13.8 10.5 9S9.1 1.45 6 1.45Z',
+  'M1.5 5.5L7 1.5H7.5V17.9',
+  'M1.55 5.7C1.8 0.1 10.3 -0.2 10.3 5.2C10.3 8.3 7.6 10.2 1.5 15.8V16.4H11.5',
+  'M1.6 5.3C1.8 0.1 10 0 10 5C10 7.6 7.9 8.6 5.9 8.6H4.2H6C12 8.6 12.1 16.6 6 16.6C3.3 16.6 1.7 15.3 1.3 12.9',
+  'M8.1 17.8V1.5H7.5L1 12H12',
+  'M11 1.6H2.6L1.8 9C4.2 6.1 10.6 6.6 10.6 11.8C10.6 17.7 2.6 18.1 1.4 13.3',
+  'M10.1 4.6C9.3 0 1.5 -0.3 1.5 9C1.5 19.8 10.5 17.6 10.5 11.9C10.5 6.3 2.4 5.8 1.6 11.6',
+  'M.5 1.6H10.6V2.1L3.5 17.4',
+  'M6 8.6C.3 8.6 .4 1.45 6 1.45S11.7 8.6 6 8.6C0 8.6 0 16.55 6 16.55S12 8.6 6 8.6Z',
+  'M1.9 13.4C2.7 18 10.5 18.3 10.5 9C10.5 -1.8 1.5 .4 1.5 6.1C1.5 11.7 9.6 12.2 10.4 6.4',
+]
 const root = fileURLToPath(new URL('../', import.meta.url))
 const cli = join(root, 'node_modules/@tauri-apps/cli/tauri.js')
 const base = readFileSync(join(root, 'src/renderer/public/calendar-icon.svg'), 'utf8')
@@ -36,13 +49,14 @@ try {
     writeFileSync(path, svg)
     // The tray is usually only 16–22px. A flat tile and large, dark numerals
     // stay legible there; keep the decorative calendar for the app header.
-    const scaleX = chars.length === 1 ? 0.36 : 0.23
-    const numeralWidth = (chars.length === 1 ? 50 : 116) * scaleX
+    const trayPaths = chars.map((n, i) =>
+      `<path transform="translate(${chars.length === 1 ? 10 : 3 + i * 14} 10)" d="${trayDigits[Number(n)]}"/>`
+    ).join('')
     const traySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
   <title>日历 · ${day}日</title>
   <rect width="32" height="32" rx="4" fill="#ffffff"/>
   <path d="M4 0H28Q32 0 32 4V5H0V4Q0 0 4 0Z" fill="#e5484d"/>
-  <g transform="translate(${(32 - numeralWidth) / 2} 8) scale(${scaleX} 0.28)" fill="none" stroke="#111827" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+  <g fill="none" stroke="#15161a" stroke-width="2.8" stroke-linejoin="round">${trayPaths}</g>
 </svg>`
     const trayPath = join(scratch, `${day}.svg`)
     writeFileSync(trayPath, traySvg)

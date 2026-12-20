@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime } from './api/desktop'
-import { text } from './calendar'
+import { buildMonthDays, buildHolidayMap, classNames, text, weekDays } from './calendar'
+import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
 import { SubscriptionSettings } from './SubscriptionSettings'
@@ -18,12 +19,13 @@ const settingsPages: { id: SettingsPage; label: string; icon: string }[] = [
 function SettingsIcon({ name }: { name: string }): React.ReactElement {
   return (
     <svg
-      width="18"
-      height="18"
+      className={`settings-icon icon-${name}`}
+      width="24"
+      height="24"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.6"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -38,6 +40,8 @@ function SettingsIcon({ name }: { name: string }): React.ReactElement {
           <rect x="3" y="5" width="18" height="16" rx="3" />
           <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
         </>
+      ) : name === 'menu' ? (
+        <path d="M4 6h16M4 12h16M4 18h16" />
       ) : name === 'power' ? (
         <>
           <path d="M12 3v8" />
@@ -66,6 +70,12 @@ export function SettingsApp(): React.ReactElement {
   )
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
+  // 春节前一周同时包含工作日、补班和假期，两个开关都能直接预览。
+  const preview = useMemo(() =>
+    buildMonthDays(2026, 2, buildHolidayMap(2026), new Date(2026, 1, 11))
+      .filter((day) => day.isCurrentMonth && day.day >= 9 && day.day <= 15),
+    [],
+  )
   const [preferenceMessage, setPreferenceMessage] = useState('')
   const [keyLoading, setKeyLoading] = useState(true)
   const [keyLoadFailed, setKeyLoadFailed] = useState(false)
@@ -246,7 +256,7 @@ export function SettingsApp(): React.ReactElement {
     <main className="settings-shell">
       <section className="settings-window">
         <aside className="settings-sidebar">
-          <div className="settings-brand">
+          <div className="settings-brand" data-tauri-drag-region>
             <img src="./calendar-icon.svg" alt="" />
             <span>
               OpenCalendar<small>偏好设置</small>
@@ -257,7 +267,8 @@ export function SettingsApp(): React.ReactElement {
             onKeyDown={(event) => {
               const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End']
               if (!keys.includes(event.key)) return
-              const index = settingsPages.findIndex((item) => item.id === page)
+              const buttons = Array.from(event.currentTarget.querySelectorAll('button'))
+              const index = buttons.findIndex((button) => button === event.target)
               const next =
                 event.key === 'Home'
                   ? 0
@@ -268,11 +279,8 @@ export function SettingsApp(): React.ReactElement {
                         settingsPages.length) %
                       settingsPages.length
               event.preventDefault()
-              setPage(settingsPages[next].id)
-              setKeyVisible(false)
-              event.currentTarget
-                .querySelectorAll<HTMLButtonElement>('button')
-                [next]?.focus()
+              buttons[next].focus()
+              buttons[next].click()
             }}
           >
             {settingsPages.map((item) => (
@@ -325,10 +333,23 @@ export function SettingsApp(): React.ReactElement {
             id="settings-appearance"
             hidden={page !== 'appearance'}
           >
-            <div className="settings-intro">
-              <h2>月历显示</h2>
-              <p>选择要在日期旁显示的信息。</p>
-            </div>
+            <figure className="settings-preview">
+              <figcaption>月历预览<span>2026年2月</span></figcaption>
+              <div className="month-grid" aria-hidden="true">
+                {preview.map((day, index) => (
+                  <div key={day.key}>
+                    <div className={classNames('week-day', index > 4 && 'weekend')}>周{weekDays[index]}</div>
+                    <span className={classNames(
+                      'day-cell',
+                      day.isToday && 'is-today',
+                      day.kind === 'holiday' && 'is-holiday',
+                    )}>
+                      <DayLabel day={day} preferences={preferences} />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </figure>
             <section
               className="settings-group settings-appearance-group"
               aria-label="日历显示"
@@ -364,11 +385,8 @@ export function SettingsApp(): React.ReactElement {
                 </div>
               ))}
             </section>
-            <p className="settings-footnote">
-              设置自动保存，并同步到日历窗口。
-            </p>
-            <p className="settings-feedback" role="status">
-              {preferenceMessage}
+            <p className="settings-footnote" role="status">
+              {preferenceMessage || '更改会自动保存，并同步到月历。'}
             </p>
           </div>
           <div
@@ -383,20 +401,14 @@ export function SettingsApp(): React.ReactElement {
             id="settings-startup"
             hidden={page !== 'startup'}
           >
-            <div className="settings-intro">
-              <h2>登录时启动</h2>
-              <p>从系统托盘打开日历，或右键查看菜单。</p>
-            </div>
             <section
-              className="settings-startup"
+              className="settings-group settings-startup"
               aria-labelledby="autostart-label"
             >
               <div className="settings-toggle-row">
                 <div>
                   <strong id="autostart-label">开机自动启动</strong>
-                  <p className="settings-hint">
-                    登录电脑后自动运行，驻留系统托盘。
-                  </p>
+                  <p className="settings-hint">登录电脑后在后台运行 OpenCalendar。</p>
                 </div>
                 <button
                   type="button"
@@ -421,6 +433,7 @@ export function SettingsApp(): React.ReactElement {
                 className="settings-startup-status"
                 id="autostart-status"
                 role="status"
+                data-enabled={autostartEnabled}
               >
                 {!desktopRuntime
                   ? '浏览器预览不可用，请在桌面应用中设置'
@@ -443,6 +456,13 @@ export function SettingsApp(): React.ReactElement {
                 </div>
               )}
             </section>
+            <div className="settings-usage">
+              <h2>从托盘打开日历</h2>
+              <div className="settings-group">
+                <div><SettingsIcon name="calendar" />点击日期图标<span>显示或隐藏月历</span></div>
+                <div><SettingsIcon name="menu" />右键点击图标<span>打开托盘菜单</span></div>
+              </div>
+            </div>
           </div>
           <div
             className="settings-page"
@@ -450,8 +470,11 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'almanac'}
           >
             <div className="settings-intro">
-              <h2>每日黄历</h2>
-              <p>连接黄历服务，查看每日宜忌与干支信息。</p>
+              <SettingsIcon name="calendar" />
+              <div>
+                <h2>每日黄历</h2>
+                <p>在日期详情中查看宜忌、干支和生肖。</p>
+              </div>
             </div>
             <form
               className="settings-group"
@@ -461,10 +484,10 @@ export function SettingsApp(): React.ReactElement {
                 void saveApiKey()
               }}
             >
-              <label className="settings-field">
-                <span>{text.apiKeyLabel}</span>
-                <span className="settings-hint">{text.apiKeyHint}</span>
+              <label className="settings-key-label" htmlFor="almanac-key">{text.apiKeyLabel}</label>
+              <div className="settings-key">
                 <input
+                  id="almanac-key"
                   type={keyVisible ? 'text' : 'password'}
                   autoComplete="off"
                   disabled={busy || keyLoading || keyLoadFailed}
@@ -479,16 +502,22 @@ export function SettingsApp(): React.ReactElement {
                     setMessage('')
                   }}
                 />
-              </label>
-              <button
-                type="button"
-                className="settings-text-button"
-                disabled={keyLoading || keyLoadFailed}
-                aria-pressed={keyVisible}
-                onClick={() => setKeyVisible((value) => !value)}
-              >
-                {keyVisible ? '隐藏密钥' : '显示密钥'}
-              </button>
+                <button
+                  type="button"
+                  disabled={keyLoading || keyLoadFailed}
+                  aria-pressed={keyVisible}
+                  aria-label={keyVisible ? '隐藏密钥' : '显示密钥'}
+                  title={keyVisible ? '隐藏密钥' : '显示密钥'}
+                  onClick={() => setKeyVisible((value) => !value)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    {keyVisible && <path d="M3 3l18 18" />}
+                  </svg>
+                </button>
+              </div>
+              <p className="settings-hint">{text.apiKeyHint}</p>
               {keyLoadFailed && (
                 <button
                   type="button"
@@ -526,7 +555,7 @@ export function SettingsApp(): React.ReactElement {
               )}
             </form>
             <p className="settings-footnote">
-              农历与节假日显示无需配置 Key。黄历服务不可用时，日历仍可正常使用。
+              农历、法定假期和节日订阅无需密钥。
             </p>
           </div>
           <div
@@ -541,20 +570,18 @@ export function SettingsApp(): React.ReactElement {
             />
             <h2>OpenCalendar</h2>
             <p className="settings-about-description">
-              轻巧的中文桌面日历，让每一天清晰有序。
+              常驻系统托盘的中文日历
             </p>
             <span className="settings-version">版本 {version}</span>
-            <div className="settings-feature-grid">
+            <div className="settings-feature-grid settings-group">
               {[
                 ['calendar', '农历月历', '公历与农历，一眼可见'],
                 ['subscriptions', '节日订阅', '按地区或日历链接添加'],
-                ['info', '黄历宜忌', '按需连接黄历服务'],
+                ['appearance', '黄历宜忌', '按需连接黄历服务'],
                 ['power', '托盘常驻', '需要时，随手打开'],
               ].map(([icon, title, description]) => (
                 <div className="settings-feature" key={title}>
-                  <span>
-                    <SettingsIcon name={icon} />
-                  </span>
+                  <SettingsIcon name={icon} />
                   <strong>{title}</strong>
                   <small>{description}</small>
                 </div>
@@ -566,7 +593,7 @@ export function SettingsApp(): React.ReactElement {
           </div>
           <footer className="settings-bottom-bar">
             <span role="status">
-              {closeError || `OpenCalendar · ${version}`}
+              {closeError || (page !== 'about' && `OpenCalendar · ${version}`)}
             </span>
             <button
               type="button"
