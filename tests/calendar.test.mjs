@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { loadRenderer } from '../scripts/load-renderer.mjs'
 
-const source = await readFile(new URL('../src/renderer/src/calendar.ts', import.meta.url), 'utf8')
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-})
 const {
   getHolidayRange, addMonths, buildHolidayMap, buildCalendarHolidayMap, weekDaysFor,
   buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, syncCalendarDate, formatHolidayRange,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
+} = await loadRenderer('calendar')
 
 test('农历使用真实日期，正确显示春节、中秋及闰月', () => {
   assert.deepEqual(getLunarDate(parseDate('2026-02-17')), { month: '正月', day: '初一', label: '正月' })

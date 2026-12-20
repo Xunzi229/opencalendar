@@ -12,7 +12,7 @@ import { DayLabel } from './DayLabel'
 import { usePreferences, useTrayForeground } from './usePreferences'
 import { useUpdate } from './useUpdate'
 import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
-import { holidaySync } from './holidaySync'
+import { HOLIDAY_RETRY_MINUTES, holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
 import type { AlmanacRecord } from '../../shared/almanac/types'
@@ -163,19 +163,25 @@ export function CalendarApp(): React.ReactElement {
   )
   useEffect(() => {
     let active = true
-    const check = () => {
-      if (document.visibilityState === 'hidden') return
-      subscriptions.reload()
-      void subscriptions.check()
+    const syncHolidays = () => {
+      if (!navigator.onLine) return
       void holidaySync.check().then((data) => {
         if (active) setHolidayData(data)
       })
     }
+    const check = () => {
+      if (document.visibilityState === 'hidden') return
+      subscriptions.reload()
+      void subscriptions.check()
+      syncHolidays()
+    }
     check()
+    window.addEventListener('online', syncHolidays)
     document.addEventListener('visibilitychange', check)
     const unsubscribe = desktopApi.onCalendarShown(check)
     return () => {
       active = false
+      window.removeEventListener('online', syncHolidays)
       document.removeEventListener('visibilitychange', check)
       unsubscribe()
     }
@@ -235,9 +241,9 @@ export function CalendarApp(): React.ReactElement {
     ? `${selectedSchedule.name} · 放假`
     : selectedSchedule?.kind === 'workday' ? '调休补班' : selectedText
   const sourceUrls = useMemo(() => {
-    const urls = holidayData.years[viewYear]?.map((range) => range.sourceUrl)
+    const urls = availableYears[viewYear]?.map((range) => range.sourceUrl)
     return [...new Set(urls)]
-  }, [holidayData.years, viewYear])
+  }, [availableYears, viewYear])
   const visibleYears = useMemo(
     () => buildYearWindow(yearWindow.start, yearWindow.end),
     [yearWindow],
@@ -799,7 +805,7 @@ export function CalendarApp(): React.ReactElement {
               </p>
             )}
             {holidayData.status === 'offline' && (
-              <p>本次检查失败，明天打开日历时会自动重试。</p>
+              <p>检查失败，{HOLIDAY_RETRY_MINUTES} 分钟后重新打开日历或恢复联网时会重试。</p>
             )}
             {!holidayData.persisted && (
               <p>无法保存检查记录，重启后可能重新联网。</p>

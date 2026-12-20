@@ -1,0 +1,51 @@
+[
+  {
+    "Name": "元旦",
+    "StartDate": "2026-01-01",
+    "EndDate": "2026-01-03",
+    "CompDays": ["2026-01-04"],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "春节",
+    "StartDate": "2026-02-15",
+    "EndDate": "2026-02-23",
+    "CompDays": ["2026-02-14", "2026-02-28"],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "清明",
+    "StartDate": "2026-04-04",
+    "EndDate": "2026-04-06",
+    "CompDays": [],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "劳动节",
+    "StartDate": "2026-05-01",
+    "EndDate": "2026-05-05",
+    "CompDays": ["2026-05-09"],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "端午节",
+    "StartDate": "2026-06-19",
+    "EndDate": "2026-06-21",
+    "CompDays": [],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "中秋节",
+    "StartDate": "2026-09-25",
+    "EndDate": "2026-09-27",
+    "CompDays": [],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  },
+  {
+    "Name": "国庆节",
+    "StartDate": "2026-10-01",
+    "EndDate": "2026-10-07",
+    "CompDays": ["2026-09-20", "2026-10-10"],
+    "URL": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+  }
+]

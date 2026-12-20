@@ -1,21 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { loadRenderer } from '../scripts/load-renderer.mjs'
 
-const source = await readFile(
-  new URL('../src/renderer/src/holidaySync.ts', import.meta.url),
-  'utf8',
-)
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
-  },
-})
-const { createHolidaySync, parseHolidayFeed } = await import(
-  `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
-)
+const { createHolidaySync, parseHolidayFeed } = await loadRenderer('holidaySync')
 const group = {
   Name: '元旦',
   StartDate: '2026-01-01',
@@ -34,11 +22,14 @@ function storage() {
 }
 const response = (value) => ({ ok: true, json: async () => value })
 
-test('仓库放假配置可解析且包含 2027 年调休', async () => {
+test('离线内置安排与仓库同步结果一致，包含 2027 年调休', async () => {
   const published = JSON.parse(
     await readFile(new URL('../holidays.json', import.meta.url), 'utf8'),
   )
-  const year = parseHolidayFeed(published)[2027]
+  const { holidayRangesByYear } = await loadRenderer('calendar')
+  const sync = createHolidaySync(storage(), async () => response(published))
+  assert.deepEqual((await sync.check()).years, holidayRangesByYear)
+  const year = holidayRangesByYear[2027]
   assert.equal(year.length, 7)
   const spring = year.find((range) => range.key === 'spring-festival')
   assert.deepEqual(spring.workdays, ['2027-01-31', '2027-02-14'])
@@ -95,7 +86,7 @@ test('并发与同日重复调用仅检查一次，重启后仍受限制', async
   assert.equal(calls, 2)
 })
 
-test('断网保留成功缓存，失败当天包括重启不再联网', async () => {
+test('断网保留成功缓存，重启仍遵守重试冷却时间', async () => {
   const store = storage()
   let date = new Date(2026, 8, 19)
   let calls = 0
@@ -115,6 +106,48 @@ test('断网保留成功缓存，失败当天包括重启不再联网', async ()
   await restarted.check()
   assert.equal(calls, 2)
   assert.equal(restarted.read().status, 'offline')
+})
+
+test('失败后间隔五分钟可再次同步，成功后当天不再请求', async () => {
+  const store = storage()
+  let calls = 0
+  const request = async () => {
+    if (++calls === 1) throw Error('offline')
+    return response(feed)
+  }
+  let date = new Date(2026, 8, 19, 9)
+  const now = () => date
+  await createHolidaySync(store, request, now).check()
+  const sync = createHolidaySync(store, request, now)
+  date = new Date(2026, 8, 19, 9, 4, 59)
+  await sync.check()
+  assert.equal(calls, 1)
+  date = new Date(2026, 8, 19, 9, 5)
+  const updated = await sync.check()
+  assert.equal(updated.status, 'ready')
+  assert.deepEqual(updated.years[2026][0].workdays, ['2026-01-04'])
+  date = new Date(2026, 8, 19, 18)
+  await sync.check()
+  assert.equal(calls, 2)
+})
+
+test('持续失败时并发重连、反复打开和重启每五分钟最多请求一次', async () => {
+  const store = storage()
+  let date = new Date(2026, 8, 19, 9)
+  let calls = 0
+  const request = async () => {
+    calls++
+    throw Error('offline')
+  }
+  const start = () => createHolidaySync(store, request, () => date)
+  for (let i = 0; i < 4; i++) {
+    date = new Date(2026, 8, 19, 9, i * 5)
+    const sync = start()
+    await Promise.all(Array.from({ length: 100 }, () => sync.check()))
+    const restarted = start()
+    for (let j = 0; j < 100; j++) await restarted.check()
+    assert.equal(calls, i + 1)
+  }
 })
 
 test('新增及混合更新仅覆盖有效年份，重启后保留合并结果', async () => {
@@ -161,7 +194,7 @@ test('新增及混合更新仅覆盖有效年份，重启后保留合并结果',
   assert.deepEqual(invalid.years, mixed.years)
 })
 
-test('缓存年份损坏后离线检查，同日重启不再请求', async () => {
+test('缓存年份损坏后离线检查，立即重启不再请求', async () => {
   const store = storage()
   store.setItem(
     'calendar.holidays.v1',

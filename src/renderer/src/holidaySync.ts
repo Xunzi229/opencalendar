@@ -1,8 +1,9 @@
 import type { HolidayRange } from './calendar'
 
-// 推送仓库根目录 holidays.json 即可更新已安装应用，不必发新版本。
+// 年度文件汇总后沿用已发布客户端的更新地址。
 export const HOLIDAY_SOURCE =
   'https://raw.githubusercontent.com/Xunzi229/opencalendar/main/holidays.json'
+export const HOLIDAY_RETRY_MINUTES = 5
 const CACHE_KEY = 'calendar.holidays.v1'
 type Years = Record<number, HolidayRange[]>
 type StoragePort = Pick<Storage, 'getItem' | 'setItem'>
@@ -186,12 +187,15 @@ export function createHolidaySync(
     check(): Promise<HolidaySnapshot> {
       if (pending) return pending
       const current = now()
-      if (
-        snapshot.checkedAt &&
-        dayKey(new Date(snapshot.checkedAt)) === dayKey(current)
-      )
-        return Promise.resolve(snapshot)
-      // Persist attempts before networking, including failed attempts and application restarts.
+      if (snapshot.checkedAt) {
+        const last = new Date(snapshot.checkedAt)
+        const skip =
+          snapshot.status === 'offline'
+            ? current.getTime() - last.getTime() < HOLIDAY_RETRY_MINUTES * 60_000
+            : dayKey(last) === dayKey(current)
+        if (skip) return Promise.resolve(snapshot)
+      }
+      // 请求前保存检查时间，重启后仍遵守冷却间隔。
       snapshot = { ...snapshot, checkedAt: current.toISOString() }
       persist()
       pending = (async () => {

@@ -1,3 +1,6 @@
+import holidayFeed from '../../../holidays.json'
+import { parseHolidayFeed } from './holidaySync'
+
 type DayKind = 'normal' | 'holiday' | 'workday' | 'muted'
 type BadgeKind = 'rest' | 'work'
 type WeekStart = 'sunday' | 'monday'
@@ -95,103 +98,7 @@ const holidayOptions: HolidayOption[] = [
   { key: 'national-day', label: '\u56fd\u5e86\u8282' },
 ]
 
-const holidayRangesByYear: Record<number, HolidayRange[]> = {
-  2026: [
-    {
-      key: 'new-year',
-      name: '\u5143\u65e6',
-      startDate: '2026-01-01',
-      endDate: '2026-01-03',
-      workdays: ['2026-01-04'],
-    },
-    {
-      key: 'spring-festival',
-      name: '\u6625\u8282',
-      startDate: '2026-02-15',
-      endDate: '2026-02-23',
-      workdays: ['2026-02-14', '2026-02-28'],
-    },
-    {
-      key: 'qingming',
-      name: '\u6e05\u660e',
-      startDate: '2026-04-04',
-      endDate: '2026-04-06',
-    },
-    {
-      key: 'labor-day',
-      name: '\u52b3\u52a8\u8282',
-      startDate: '2026-05-01',
-      endDate: '2026-05-05',
-      workdays: ['2026-05-09'],
-    },
-    {
-      key: 'dragon-boat',
-      name: '\u7aef\u5348\u8282',
-      startDate: '2026-06-19',
-      endDate: '2026-06-21',
-    },
-    {
-      key: 'mid-autumn',
-      name: '\u4e2d\u79cb\u8282',
-      startDate: '2026-09-25',
-      endDate: '2026-09-27',
-    },
-    {
-      key: 'national-day',
-      name: '\u56fd\u5e86\u8282',
-      startDate: '2026-10-01',
-      endDate: '2026-10-07',
-      workdays: ['2026-09-20', '2026-10-10'],
-    },
-  ],
-  2027: [
-    {
-      key: 'new-year',
-      name: '\u5143\u65e6',
-      startDate: '2027-01-01',
-      endDate: '2027-01-03',
-    },
-    {
-      key: 'spring-festival',
-      name: '\u6625\u8282',
-      startDate: '2027-02-05',
-      endDate: '2027-02-13',
-      workdays: ['2027-01-31', '2027-02-14'],
-    },
-    {
-      key: 'qingming',
-      name: '\u6e05\u660e',
-      startDate: '2027-04-03',
-      endDate: '2027-04-05',
-    },
-    {
-      key: 'labor-day',
-      name: '\u52b3\u52a8\u8282',
-      startDate: '2027-05-01',
-      endDate: '2027-05-05',
-      workdays: ['2027-05-08'],
-    },
-    {
-      key: 'dragon-boat',
-      name: '\u7aef\u5348\u8282',
-      startDate: '2027-06-09',
-      endDate: '2027-06-09',
-    },
-    {
-      key: 'mid-autumn',
-      name: '\u4e2d\u79cb\u8282',
-      startDate: '2027-09-15',
-      endDate: '2027-09-15',
-    },
-    {
-      key: 'national-day',
-      name: '\u56fd\u5e86\u8282',
-      startDate: '2027-10-01',
-      endDate: '2027-10-07',
-      workdays: ['2027-09-26', '2027-10-09'],
-    },
-  ],
-}
+const holidayRangesByYear = parseHolidayFeed(holidayFeed)
 
 const festivalMap: Record<string, string> = {
   '01-01': '\u5143\u65e6',

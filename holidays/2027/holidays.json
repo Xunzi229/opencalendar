@@ -1,0 +1,51 @@
+[
+  {
+    "Name": "元旦",
+    "StartDate": "2027-01-01",
+    "EndDate": "2027-01-03",
+    "CompDays": [],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "春节",
+    "StartDate": "2027-02-05",
+    "EndDate": "2027-02-13",
+    "CompDays": ["2027-01-31", "2027-02-14"],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "清明",
+    "StartDate": "2027-04-03",
+    "EndDate": "2027-04-05",
+    "CompDays": [],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "劳动节",
+    "StartDate": "2027-05-01",
+    "EndDate": "2027-05-05",
+    "CompDays": ["2027-05-08"],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "端午节",
+    "StartDate": "2027-06-09",
+    "EndDate": "2027-06-09",
+    "CompDays": [],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "中秋节",
+    "StartDate": "2027-09-15",
+    "EndDate": "2027-09-15",
+    "CompDays": [],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  },
+  {
+    "Name": "国庆节",
+    "StartDate": "2027-10-01",
+    "EndDate": "2027-10-07",
+    "CompDays": ["2027-09-26", "2027-10-09"],
+    "URL": "https://www.beijing.gov.cn/fuwu/bmfw/sy/jrts/202611/t20261105_4934226.html"
+  }
+]

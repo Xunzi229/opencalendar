@@ -4,10 +4,14 @@
   "description": "A desktop Chinese calendar app built with Tauri + React + TypeScript.",
   "private": true,
   "scripts": {
+    "holidays": "node scripts/generate-holidays.mjs",
+    "predev": "npm run holidays",
     "dev": "vite --host 127.0.0.1",
     "tauri:dev": "tauri dev",
     "icons": "node scripts/generate-icons.mjs && node scripts/generate-date-icons.mjs && node scripts/generate-menu-icons.mjs",
+    "prebuild": "npm run holidays",
     "build": "vite build",
+    "pretest": "npm run holidays -- --check",
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "tauri:build": "tauri build"

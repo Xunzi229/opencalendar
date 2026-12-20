@@ -1,23 +1,13 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import ts from 'typescript'
+import { loadRenderer } from '../scripts/load-renderer.mjs'
 
-async function loadModule(file) {
-  const source = await readFile(new URL(`../src/renderer/src/${file}.ts`, import.meta.url), 'utf8')
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  })
-  const code = outputText.replace("'ical.js'", JSON.stringify(import.meta.resolve('ical.js')))
-  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
-}
-
-const { parseHolidayCalendar } = await loadModule('ical')
-const { buildMonthDays } = await loadModule('calendar')
+const { parseHolidayCalendar } = await loadRenderer('ical')
+const { buildMonthDays } = await loadRenderer('calendar')
 const {
   appleCalendars, createSubscriptions, normalizeSubscriptionUrl, subscriptionGroups, subscriptionKey,
   subscriptionMonth,
-} = await loadModule('subscriptions')
+} = await loadRenderer('subscriptions')
 const [first, second] = appleCalendars
 const feed = [
   'BEGIN:VCALENDAR', 'VERSION:2.0', 'X-WR-CALNAME:跨年假期',
