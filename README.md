@@ -1,8 +1,29 @@
 # OpenCalendar
 
-一款常驻系统托盘的中文桌面日历，支持 Windows、macOS 和 Linux。使用 Tauri 2、Rust、React 19、TypeScript 和 Vite 构建。
+一款常驻系统托盘的中文桌面日历，支持 Windows、macOS 和 Linux。点击图标即可查看农历、放假调休、假期倒计时和订阅的节日。
 
-![](html/QQ20260422-230931.png)
+**[下载最新正式版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.6 更新说明与安装指南](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.6) · [节日订阅教程](#节日订阅)
+
+## 界面示例
+
+以下截图来自 macOS 版 OpenCalendar。
+
+| 月历与假期倒计时 | 每周起始日与显示选项 |
+| :---: | :---: |
+| ![月历中显示农历、休班标记和下个假期倒计时](html/screenshots/calendar.png) | ![个性化设置中预览周日开头的月历，独立开关农历与休班标记](html/screenshots/settings-appearance.png) |
+
+<details>
+<summary>查看节日订阅和 macOS 菜单栏时钟示例</summary>
+
+| 按颜色区分不同的节日来源 | 自定义菜单栏日期和时间 |
+| :---: | :---: |
+| ![管理五个地区的节假日日历](html/screenshots/settings-sources.png) | ![macOS 菜单栏时钟的自定义格式及实时预览](html/screenshots/settings-clock.png) |
+
+选择「精确到秒」后，菜单栏中的实际效果如下。
+
+![菜单栏单行显示 2026-12-20 05:49:33](html/screenshots/bar-seconds.png)
+
+</details>
 
 ## 使用月历
 
@@ -42,7 +63,7 @@
 
 ## 开发与验证
 
-安装依赖并启动浏览器预览。
+项目使用 Tauri 2、Rust、React 19、TypeScript 和 Vite 构建。安装依赖并启动浏览器预览。
 
 ```bash
 npm ci
