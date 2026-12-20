@@ -94,8 +94,8 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
       </div>
       {windows && (clock || style !== 'original') && (
         <div className="tray-colors">
-          <TrayColor name="background" value={background} onChange={color => onChange({ trayBackground: color })} />
-          <TrayColor name="foreground" value={foreground} onChange={color => onChange({ trayForeground: color })} />
+          <TrayColor name="background" value={background} initial="#2463ca" onChange={color => onChange({ trayBackground: color })} />
+          <TrayColor name="foreground" value={foreground} initial={ink} onChange={color => onChange({ trayForeground: color })} />
         </div>
       )}
       <div className="settings-toggle-row tray-clock-row">
@@ -170,9 +170,10 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
   )
 }
 
-function TrayColor({ name, value, onChange }: {
+function TrayColor({ name, value, initial, onChange }: {
   name: 'background' | 'foreground'
   value: string
+  initial: string
   onChange: (color: string) => void
 }) {
   const background = name === 'background'
@@ -183,16 +184,19 @@ function TrayColor({ name, value, onChange }: {
       <button type="button" data-tray-default={name} aria-pressed={!value} onClick={() => onChange('')}>
         {background ? '透明' : '自动'}
       </button>
-      <label data-active={!!value}>
+      <button type="button" data-tray-custom={name} aria-pressed={!!value} onClick={() => onChange(value || initial)}>
+        自定
+      </button>
+      {value && (
         <input
           type="color"
           id={`tray-${name}`}
           aria-label={`自定义${label}颜色`}
-          value={value || (background ? '#2463ca' : '#15161a')}
+          title={`选择${label}颜色`}
+          value={value}
           onChange={event => onChange(event.target.value)}
         />
-        选色
-      </label>
+      )}
     </div>
   )
 }

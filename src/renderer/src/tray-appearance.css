@@ -54,7 +54,7 @@
   border-color: currentColor;
   background: var(--calendar-blue-soft);
 }
-.tray-colors, .tray-colors > div, .tray-colors label {
+.tray-colors, .tray-colors > div {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -65,19 +65,19 @@
   margin-bottom: 10px;
   font-size: 12px;
 }
-.tray-colors button, .tray-colors label {
+.tray-colors button {
   padding: 4px 8px;
   border-radius: 8px;
   background: var(--calendar-muted-surface);
   cursor: pointer;
 }
-.tray-colors button[aria-pressed='true'], .tray-colors label[data-active='true'] {
+.tray-colors button[aria-pressed='true'] {
   background: var(--calendar-blue-soft);
   color: var(--calendar-blue);
 }
 .tray-colors input {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
