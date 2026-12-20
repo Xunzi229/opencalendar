@@ -7,6 +7,7 @@
 ## 使用月历
 
 - 点击托盘图标显示或隐藏月历。工具栏可切换年份、月份或跳转到节假日。
+- 同一用户只能运行一个实例。重复启动时保留当前窗口状态，退出后可再次启动。
 - 月历默认从周日开始，可在“设置 → 个性化”中改为周一。今天用红底白字标出，选中其他日期时显示浅红底。点击日期可查看当天的农历、节日和黄历。
 - 在“设置 → 个性化”中可单独开关农历和休班标记。农历由系统 `Intl` 中国历计算，无需联网。
 - macOS 在“设置 → 个性化 → 菜单栏显示”中可选原始图标、纯日号、月/日或星期。也可以直接选择时分、年月日、含星期或精确到秒。文字在原菜单栏位置横向显示，点击即可打开月历。
@@ -57,7 +58,7 @@ npm run typecheck
 npm run build
 ```
 
-在 GitHub Actions 的 [Calendar desktop preview](https://github.com/Xunzi229/opencalendar/actions/workflows/preview.yml) 中打开一次成功构建，从 Artifacts 下载对应平台的临时桌面包，保留 7 天。本地运行 `npm run tauri:dev` 或构建 `npm run tauri:build` 需要 Rust 和平台构建依赖，Windows 还需要 MSVC C++ Build Tools 与 Windows SDK。
+在 GitHub Actions 的 [Calendar desktop preview](https://github.com/Xunzi229/opencalendar/actions/workflows/preview.yml) 中打开一次成功构建，从 Artifacts 下载对应平台的临时桌面包，保留 7 天。本地运行 `npm run tauri:dev` 或构建 `npm run tauri:build` 需要 Rust 1.89 或更高版本和平台构建依赖，Windows 还需要 MSVC C++ Build Tools 与 Windows SDK。
 
 ## 目录
 

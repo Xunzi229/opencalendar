@@ -232,6 +232,12 @@ async fn get_almanac(
 fn main() {
   #[allow(unused_mut)]
   let mut context = tauri::generate_context!();
+  let app_dir = dirs::data_local_dir().expect("无法定位本地数据目录").join(&context.config().identifier);
+  // 在创建窗口和托盘前持有锁，进程退出时系统自动释放。
+  let Some(_instance) = lock_instance(&app_dir).expect("无法锁定日历实例") else {
+    return;
+  };
+
   #[cfg(any(target_os = "windows", target_os = "linux"))]
   if let Some(window) = context.config_mut().app.windows.iter_mut().find(|window| window.label == "main") {
     window.transparent = true;
@@ -321,6 +327,16 @@ fn main() {
       let _ = app.emit("clock-changed", read_clock_snapshot());
     }
   });
+}
+
+fn lock_instance(dir: &Path) -> std::io::Result<Option<fs::File>> {
+  fs::create_dir_all(dir)?;
+  let file = fs::File::options().write(true).create(true).truncate(false).open(dir.join("instance.lock"))?;
+  match file.try_lock() {
+    Ok(()) => Ok(Some(file)),
+    Err(fs::TryLockError::WouldBlock) => Ok(None),
+    Err(fs::TryLockError::Error(error)) => Err(error),
+  }
 }
 
 fn initialize_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
@@ -1022,6 +1038,17 @@ fn needs_today_refresh(date: &str, updated_at: i64, today: NaiveDate) -> bool {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn rejects_duplicate_instance_until_first_exits() {
+    let dir = std::env::temp_dir().join(format!("opencalendar-test-{}", std::process::id()));
+    let first = lock_instance(&dir).unwrap().unwrap();
+    assert!(lock_instance(&dir).unwrap().is_none());
+    drop(first);
+    assert!(lock_instance(&dir).unwrap().is_some());
+    fs::remove_file(dir.join("instance.lock")).unwrap();
+    fs::remove_dir(dir).unwrap();
+  }
 
   #[cfg(target_os = "macos")]
   #[test]
