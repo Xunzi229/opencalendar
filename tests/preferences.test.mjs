@@ -19,6 +19,8 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
   )
 
 const defaults = {
+  timeZone: '',
+  holidaysEnabled: true,
   autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
@@ -30,6 +32,13 @@ const defaults = {
   trayBackground: '',
   trayForeground: '',
 }
+
+test('时区与年度放假安排独立保存，未知时区跟随系统', () => {
+  assert.deepEqual(parsePreferences('{"timeZone":"Asia/Shanghai","holidaysEnabled":false}'), {
+    ...defaults, timeZone: 'Asia/Shanghai', holidaysEnabled: false,
+  })
+  assert.deepEqual(parsePreferences('{"timeZone":"Invalid/City","holidaysEnabled":"false"}'), defaults)
+})
 
 test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
   for (const raw of [null, 'broken', 'null', '42', '[]', '{}']) {

@@ -25,8 +25,9 @@ const clockHint = windows
     ? '菜单栏文字单行显示，自动适配系统外观。'
     : '能否显示取决于桌面面板。'
 
-export function TrayAppearance({ today, style, format, clock, clockFormat, background, foreground, onChange }: {
+export function TrayAppearance({ today, offsetMinutes, style, format, clock, clockFormat, background, foreground, onChange }: {
   today: Date
+  offsetMinutes?: number
   style: TrayStyle
   format: string
   clock: boolean
@@ -44,7 +45,7 @@ export function TrayAppearance({ today, style, format, clock, clockFormat, backg
   const [now, setNow] = useState(() => new Date())
   const preview = useRef<HTMLDivElement>(null)
   const activeFormat = clockFormat.trim() || defaultClockFormat
-  const clockText = formatTrayDate(activeFormat, now)
+  const clockText = formatTrayDate(activeFormat, now, offsetMinutes)
   const followIcon = windows && clock && !format.trim()
 
   useEffect(() => {
@@ -172,7 +173,7 @@ export function TrayAppearance({ today, style, format, clock, clockFormat, backg
           spellCheck={false}
         />
         <output htmlFor="tray-date-format" aria-live="off">
-          {followIcon ? clockText : formatTrayDate(format, clock ? now : today)}
+          {followIcon ? clockText : formatTrayDate(format, clock ? now : new Date(), offsetMinutes)}
         </output>
       </div>
       <p className="settings-hint" id="tray-date-hint">

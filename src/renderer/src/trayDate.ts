@@ -4,14 +4,15 @@ const weekdays = '日一二三四五六'
 export const defaultClockFormat = 'YYYY-MM-DD HH:mm:ss'
 const tokens = /YYYY|YY|MM|M|DD|D|dddd|ddd|HH|H|mm|m|ss|s/g
 
-export function formatTrayDate(format: string, date: Date): string {
-  const year = String(date.getFullYear())
-  const month = String(date.getMonth() + 1)
-  const day = String(date.getDate())
-  const hour = String(date.getHours())
-  const minute = String(date.getMinutes())
-  const second = String(date.getSeconds())
-  const weekday = weekdays[date.getDay()]
+export function formatTrayDate(format: string, instant: Date, offsetMinutes = -instant.getTimezoneOffset()): string {
+  const date = new Date(instant.getTime() + offsetMinutes * 60_000)
+  const year = String(date.getUTCFullYear())
+  const month = String(date.getUTCMonth() + 1)
+  const day = String(date.getUTCDate())
+  const hour = String(date.getUTCHours())
+  const minute = String(date.getUTCMinutes())
+  const second = String(date.getUTCSeconds())
+  const weekday = weekdays[date.getUTCDay()]
   const values: Record<string, string> = {
     YYYY: year, YY: year.slice(-2),
     MM: month.padStart(2, '0'), M: month,

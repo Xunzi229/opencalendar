@@ -21,8 +21,10 @@ function SubscriptionIcon({ name }: { name: keyof typeof iconPaths }) {
 
 export function SubscriptionSettings({
   onBusyChange,
+  timeZone,
 }: {
   onBusyChange: (busy: boolean) => void
+  timeZone: string
 }): React.ReactElement {
   const items = useSubscriptions()
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -204,7 +206,7 @@ export function SubscriptionSettings({
                   {pending === url ? '更新中…'
                     : !enabled ? '已隐藏，暂停自动更新'
                     : new Date(updatedAt).toLocaleString('zh-CN', {
-                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: timeZone || undefined,
                       }) + ' 更新'}
                 </small>
                 {syncError && <small className="subscription-warning" title={syncError}>更新失败，已保留缓存</small>}

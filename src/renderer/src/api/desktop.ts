@@ -13,7 +13,7 @@ export interface DesktopApi {
   openUpdate(version: string, download: boolean): Promise<void>
   onTrayClock(listener: (text: string) => void): () => void
   setTrayImage(icon: string, tooltip: string): Promise<void>
-  setTrayAppearance(icon: string | null, tooltip: string, clock: string | null): Promise<void>
+  setTrayAppearance(icon: string | null, tooltip: string, clock: string | null, offsetMinutes?: number): Promise<void>
   fetchHolidayCalendar(url: string): Promise<string>
   openSettings(subscriptions: boolean): Promise<void>
   onShowSubscriptions(listener: () => void): () => void
@@ -203,9 +203,9 @@ const tauriDesktopApi: DesktopApi = {
   setTrayImage(icon, tooltip) {
     return invoke('set_tray_image', { png: trayPng(icon), tooltip })
   },
-  setTrayAppearance(icon, tooltip, clock) {
+  setTrayAppearance(icon, tooltip, clock, offsetMinutes) {
     const png = icon ? trayPng(icon) : null
-    return invoke('set_tray_appearance', { png, tooltip, clock })
+    return invoke('set_tray_appearance', { png, tooltip, clock, offsetMinutes: offsetMinutes ?? null })
   },
   openSettings(subscriptions) {
     return invoke('open_settings', { subscriptions })

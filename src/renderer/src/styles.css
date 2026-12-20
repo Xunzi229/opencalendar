@@ -475,8 +475,10 @@ button.day-cell:hover {
 }
 .calendar-tools {
   width: fit-content;
-  margin-bottom: -31px;
   gap: 3px;
+}
+.calendar-tools:not(:only-child) {
+  margin-bottom: -31px;
 }
 .calendar-footer .control, .holiday-source summary {
   height: 31px;
@@ -920,6 +922,10 @@ button.day-cell:hover {
   margin-top: 13px;
   padding-top: 13px;
   border-top: 1px solid var(--calendar-border);
+}
+.holiday-setting {
+  margin-bottom: 14px;
+  padding-block: 12px;
 }
 .settings-startup-status, .settings-usage .settings-group > div + div {
   margin-top: 14px;

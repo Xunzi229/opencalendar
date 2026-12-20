@@ -3,6 +3,8 @@ import type { WeekStart } from './calendar'
 export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
 
 export interface CalendarPreferences {
+  timeZone: string
+  holidaysEnabled: boolean
   autoCheckUpdates: boolean
   weekStart: WeekStart
   showLunar: boolean
@@ -17,6 +19,8 @@ export interface CalendarPreferences {
 
 export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
+  timeZone: '',
+  holidaysEnabled: true,
   autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
@@ -33,6 +37,16 @@ function parseTrayColor(value: unknown): string {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : ''
 }
 
+function parseTimeZone(value: unknown): string {
+  if (typeof value !== 'string' || !value) return ''
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value })
+    return value
+  } catch {
+    return ''
+  }
+}
+
 export function parsePreferences(raw: string | null): CalendarPreferences {
   try {
     const value: unknown = JSON.parse(raw ?? 'null')
@@ -40,6 +54,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const record = value as Record<string, unknown>
     const { trayStyle, trayFormat, trayClockFormat } = record
     return {
+      timeZone: parseTimeZone(record.timeZone),
+      holidaysEnabled: record.holidaysEnabled !== false,
       autoCheckUpdates: record.autoCheckUpdates !== false,
       weekStart: record.weekStart === 'monday' ? 'monday' : 'sunday',
       showLunar:

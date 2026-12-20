@@ -1,0 +1,17 @@
+.time-zone-setting select {
+  min-width: 0;
+  max-width: 76%;
+  height: 30px;
+  padding-inline: 10px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  background: var(--settings-lens);
+  box-shadow: var(--control-shadow);
+  color: var(--calendar-text);
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.time-zone-setting select:hover {
+  background-color: var(--glass-hover);
+}

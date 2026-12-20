@@ -1,6 +1,3 @@
-import holidayFeed from '../../../holidays.json'
-import { parseHolidayFeed } from './holidaySync'
-
 type DayKind = 'normal' | 'holiday' | 'workday' | 'muted'
 type BadgeKind = 'rest' | 'work'
 type WeekStart = 'sunday' | 'monday'
@@ -98,8 +95,6 @@ const holidayOptions: HolidayOption[] = [
   { key: 'national-day', label: '\u56fd\u5e86\u8282' },
 ]
 
-const holidayRangesByYear = parseHolidayFeed(holidayFeed)
-
 const festivalMap: Record<string, string> = {
   '01-01': '\u5143\u65e6',
   '02-14': '\u60c5\u4eba\u8282',
@@ -182,6 +177,21 @@ function formatDate(date: Date): string {
   return `${year}-${month}-${day}`
 }
 
+export function calendarClock(instant: Date, timeZone: string) {
+  if (!timeZone) return { dateKey: formatDate(instant), offsetMinutes: undefined }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(instant)
+  const { year, month, day, hour, minute } = Object.fromEntries(
+    parts.map(({ type, value }) => [type, value]),
+  )
+  const dateKey = `${year}-${month}-${day}`
+  // 用同一时刻的当地年月日和时分求偏移，保留夏令时及半小时、四分之一小时时区。
+  const wallMinutes = Date.parse(`${dateKey}T${hour}:${minute}:00Z`) / 60_000
+  return { dateKey, offsetMinutes: wallMinutes - Math.floor(instant.getTime() / 60_000) }
+}
+
 function parseDate(date: string): Date {
   const [year, month, day] = date.split('-').map(Number)
 
@@ -258,7 +268,7 @@ function eachDate(startDate: string, endDate: string): string[] {
 
 function buildHolidayMap(
   year: number,
-  ranges: HolidayRange[] = holidayRangesByYear[year] ?? [],
+  ranges: HolidayRange[] = [],
 ): Record<string, HolidayInfo> {
   const result: Record<string, HolidayInfo> = {}
 
@@ -300,9 +310,8 @@ function buildCalendarHolidayMap(
 }
 
 function getHolidayRange(
-  year: number,
   key: HolidayKey,
-  ranges: HolidayRange[] = holidayRangesByYear[year] ?? [],
+  ranges: HolidayRange[] = [],
 ): HolidayRange | undefined {
   if (key === 'all') {
     return undefined
@@ -387,7 +396,6 @@ function buildYearWindow(start: number, end: number): number[] {
 
 export type { CalendarDay, HolidayKey, HolidayRange, WeekStart }
 export {
-  holidayRangesByYear,
   text,
   weekDaysFor,
   monthOptions,

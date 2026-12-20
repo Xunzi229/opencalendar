@@ -17,6 +17,13 @@ const { formatTrayDate, trayClockPattern, isDarkColor, trayPresetText } = await 
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 )
 
+test('菜单栏时间预览使用所选时区的日期、星期和时分秒', () => {
+  const instant = new Date('2026-12-31T19:00:42Z')
+  const format = 'YYYY-MM-DD ddd HH:mm:ss'
+  assert.equal(formatTrayDate(format, instant, 480), '2027-01-01 周五 03:00:42')
+  assert.equal(formatTrayDate(format, instant, 0), '2026-12-31 周四 19:00:42')
+})
+
 test('菜单栏预设以单行文字显示日号、月日和星期', () => {
   const date = new Date(2026, 0, 4)
   assert.equal(trayPresetText('day', date), '4')

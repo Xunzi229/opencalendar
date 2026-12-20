@@ -9,10 +9,10 @@ import React, {
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
-import { usePreferences, useTrayForeground } from './usePreferences'
+import { useHolidayData, usePreferences, useTrayForeground } from './usePreferences'
 import { useUpdate } from './useUpdate'
-import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
-import { HOLIDAY_RETRY_MINUTES, holidaySync } from './holidaySync'
+import { formatTrayDate, trayClockPattern, trayPresetText, trayPreview } from './trayDate'
+import type { HolidaySnapshot } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
 import type { AlmanacRecord } from '../../shared/almanac/types'
@@ -20,12 +20,11 @@ import type { ClockSnapshot } from '../../shared/clock/types'
 
 import {
   text,
-  holidayRangesByYear,
+  calendarClock,
   weekDaysFor,
   monthOptions,
   holidayOptions,
   classNames,
-  formatDate,
   formatHolidayRange,
   parseDate,
   calendarForDate,
@@ -53,6 +52,7 @@ const daySteps: Record<string, number> = {
 
 export function CalendarApp(): React.ReactElement {
   const preferences = usePreferences()
+  const { timeZone, holidaysEnabled } = preferences
   const sources = useSubscriptions()
   const yearMenuRef = useRef<HTMLDivElement | null>(null)
   const yearScrollAnchorRef = useRef<{ height: number; top: number } | null>(
@@ -60,9 +60,13 @@ export function CalendarApp(): React.ReactElement {
   )
   const calendarShellRef = useRef<HTMLElement | null>(null)
   const calendarWindowRef = useRef<HTMLElement | null>(null)
-  const [holidayData, setHolidayData] = useState(() => holidaySync.read())
+  const holidaySource = useHolidayData(holidaysEnabled)
+  const [syncedHolidays, setSyncedHolidays] = useState<HolidaySnapshot>()
+  const holidayData = holidaySource && (syncedHolidays ?? holidaySource.holidaySync.read())
+  const [clock, setClock] = useState(() => calendarClock(new Date(), timeZone))
+  const { offsetMinutes } = clock
   const [calendar, setCalendar] = useState(
-    () => calendarForDate(formatDate(new Date())),
+    () => calendarForDate(clock.dateKey),
   )
   const { todayKey, selectedDateKey, viewYear, viewMonth } = calendar
   const { available } = useUpdate(preferences.autoCheckUpdates && isTauriRuntime() ? todayKey : undefined)
@@ -85,35 +89,30 @@ export function CalendarApp(): React.ReactElement {
   const ink = useTrayForeground(trayBackground, trayForeground)
   const customTray = useRef(false)
   useEffect(() => {
-    if (!isTauriRuntime() || !supportsTrayAppearance) return
+    if (!isTauriRuntime()) return
     // 默认图标由原生端随日期更新，仅从自定义切回时需要主动恢复。
-    const custom = trayClock || trayStyle !== 'original' || !!trayFormat
+    const custom = offsetMinutes !== undefined ||
+      (supportsTrayAppearance && (trayClock || trayStyle !== 'original' || !!trayFormat))
     if (!custom && !customTray.current) return
     customTray.current = custom
     const date = parseDate(todayKey)
-    const clock = trayClock ? trayClockPattern(trayClockFormat, date) : null
+    const pattern = trayClock ? trayClockPattern(trayClockFormat, date) : null
     const failed = () => {
       setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
     }
-    const windows = navigator.userAgent.includes('Windows')
-    if (trayClock && windows) {
-      const render = (text: string) => trayClockPreview(text, trayBackground, ink)
-      const tooltip = (text: string) => trayFormat.trim() ? formatTrayDate(trayFormat, new Date()) : text
-      const unsubscribe = desktopApi.onTrayClock(text => {
-        void desktopApi.setTrayImage(render(text), tooltip(text)).catch(failed)
-      })
-      const text = formatTrayDate(trayClockFormat.trim() || defaultClockFormat, new Date())
-      void desktopApi.setTrayAppearance(render(text), tooltip(text), clock).catch(failed)
-      return unsubscribe
-    }
-    if (navigator.userAgent.includes('Macintosh')) {
-      const preset = trayStyle === 'original' ? null : trayPresetText(trayStyle, date)
-      void desktopApi.setTrayAppearance(null, formatTrayDate(trayFormat, date), clock ?? preset).catch(failed)
+    if (!supportsTrayAppearance) {
+      void desktopApi.setTrayAppearance(null, formatTrayDate('', date), null, offsetMinutes).catch(failed)
       return
     }
-    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date, windows ? trayBackground : undefined, ink)
-    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(failed)
-  }, [todayKey, trayStyle, trayFormat, trayClock, trayClockFormat, trayBackground, ink])
+    const tooltip = formatTrayDate(trayFormat, new Date(), offsetMinutes)
+    if (navigator.userAgent.includes('Macintosh')) {
+      const preset = trayStyle === 'original' ? null : trayPresetText(trayStyle, date)
+      void desktopApi.setTrayAppearance(null, tooltip, pattern ?? preset, offsetMinutes).catch(failed)
+      return
+    }
+    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date, undefined, ink)
+    void desktopApi.setTrayAppearance(icon, tooltip, pattern, offsetMinutes).catch(failed)
+  }, [todayKey, offsetMinutes, trayStyle, trayFormat, trayClock, trayClockFormat, ink])
 
   const closeMenus = useCallback((): void => {
     setMenu(null)
@@ -160,15 +159,15 @@ export function CalendarApp(): React.ReactElement {
   }, [])
 
   const availableYears = useMemo(
-    () => ({ ...holidayRangesByYear, ...holidayData.years }),
-    [holidayData.years],
+    () => ({ ...holidaySource?.holidayRangesByYear, ...holidayData?.years }),
+    [holidaySource, holidayData?.years],
   )
   useEffect(() => {
     let active = true
     const syncHolidays = () => {
-      if (!navigator.onLine) return
-      void holidaySync.check().then((data) => {
-        if (active) setHolidayData(data)
+      if (!holidaySource || !navigator.onLine) return
+      void holidaySource.holidaySync.check().then((data) => {
+        if (active) setSyncedHolidays(data)
       })
     }
     const check = () => {
@@ -187,7 +186,7 @@ export function CalendarApp(): React.ReactElement {
       document.removeEventListener('visibilitychange', check)
       unsubscribe()
     }
-  }, [todayKey])
+  }, [todayKey, holidaySource])
 
   const todayMap = useMemo(
     () => buildCalendarHolidayMap(todayYear, availableYears),
@@ -239,6 +238,7 @@ export function CalendarApp(): React.ReactElement {
     return buildCalendarHolidayMap(selected.year, availableYears)
   }, [selected.year, viewYear, holidayMap, todayYear, todayMap, availableYears])
   const selectedSchedule = selectedHolidayMap[selectedDateKey]
+  const missingSchedule = holidaySource && !availableYears[selected.year]?.length && !selectedSchedule
   const selectedLunar = selected.lunar
   const selectedText = getDisplayText(selectedDateKey, selectedSchedule)
   const occasion = selectedSchedule?.kind === 'holiday'
@@ -283,13 +283,20 @@ export function CalendarApp(): React.ReactElement {
 
   useEffect(() => {
     let cancelled = false
-    const syncClock = ({ dateKey }: ClockSnapshot) => {
-      if (!cancelled) setCalendar((view) => syncCalendarDate(view, dateKey))
+    const syncClock = (snapshot: ClockSnapshot, shown = false) => {
+      if (cancelled) return
+      const next = timeZone
+        ? calendarClock(new Date(snapshot.iso), timeZone)
+        : { dateKey: snapshot.dateKey, offsetMinutes: undefined }
+      setClock(previous => previous.dateKey === next.dateKey && previous.offsetMinutes === next.offsetMinutes
+        ? previous : next)
+      if (shown) jumpToDate(next.dateKey)
+      else setCalendar(view => syncCalendarDate(view, next.dateKey))
     }
     const unsubscribe = desktopApi.onClockChanged(syncClock)
     void desktopApi.getClockSnapshot().then(syncClock)
-    const unsubscribeShown = desktopApi.onCalendarShown(({ dateKey }) => {
-      jumpToDate(dateKey)
+    const unsubscribeShown = desktopApi.onCalendarShown(snapshot => {
+      syncClock(snapshot, true)
       setAlmanacRevision((revision) => revision + 1)
     })
 
@@ -298,7 +305,14 @@ export function CalendarApp(): React.ReactElement {
       unsubscribe()
       unsubscribeShown()
     }
-  }, [])
+  }, [timeZone])
+
+  useEffect(() => {
+    if (!holidaysEnabled && selectedHoliday !== 'all') {
+      setSelectedHoliday('all')
+      setStatusMessage('')
+    }
+  }, [holidaysEnabled, selectedHoliday])
 
   useEffect(() => {
     let cancelled = false
@@ -380,7 +394,7 @@ export function CalendarApp(): React.ReactElement {
   }, [])
 
   function jumpToHoliday(year: number, key: HolidayKey): boolean {
-    const range = getHolidayRange(year, key, availableYears[year])
+    const range = getHolidayRange(key, availableYears[year])
 
     if (!range) {
       return false
@@ -660,10 +674,10 @@ export function CalendarApp(): React.ReactElement {
               {almanacRecord?.lunarDayLabel || selectedLunar.day}
             </span>
           </div>
-          {(occasion || !availableYears[selected.year]?.length || almanacRecord) && (
+          {(occasion || missingSchedule || almanacRecord) && (
             <div className="summary-festival">
               {occasion && <strong>{occasion}</strong>}
-              {!availableYears[selected.year]?.length && !selectedSchedule && <span>放假安排尚未收录</span>}
+              {missingSchedule && <span>放假安排尚未收录</span>}
               {almanacRecord && <span>{almanacRecord.ganzhiYear} {almanacRecord.zodiac}</span>}
             </div>
           )}
@@ -693,7 +707,7 @@ export function CalendarApp(): React.ReactElement {
               <p><span className="almanac-tag tag-bad">{text.avoid}</span>{almanacRecord.bad}</p>
             </article>
           )}
-          <div className="countdown-line" aria-label="以今天为基准的假期倒计时">
+          {holidaySource && <div className="countdown-line" aria-label="以今天为基准的假期倒计时">
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="10" cy="10" r="7.6" />
               <path d="M10 5.5V10l3 1.8" />
@@ -701,14 +715,14 @@ export function CalendarApp(): React.ReactElement {
             {!countdown ? '暂无后续假期安排' : countdown.days === 0
               ? `${countdown.name} · 今天是假期`
               : <span>{text.distance} {countdown.name} {text.remains} <strong>{countdown.days}</strong> {text.days}</span>}
-          </div>
+          </div>}
         </section>
         <footer className="calendar-footer">
           <div
             className="calendar-tools"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="picker holiday-picker">
+            {holidaySource && <div className="picker holiday-picker">
               <button
                 aria-expanded={menu === 'holiday'}
                 className="control picker-button holiday-control"
@@ -729,11 +743,7 @@ export function CalendarApp(): React.ReactElement {
                   {holidayOptions.map((option) => {
                     const disabled =
                       option.key !== 'all' &&
-                      !getHolidayRange(
-                        viewYear,
-                        option.key,
-                        availableYears[viewYear],
-                      )
+                      !getHolidayRange(option.key, availableYears[viewYear])
 
                     return (
                       <button
@@ -752,7 +762,7 @@ export function CalendarApp(): React.ReactElement {
                   })}
                 </div>
               )}
-            </div>
+            </div>}
             <button
               className="control subscription-control"
               aria-expanded={sources.length ? menu === 'subscriptions' : undefined}
@@ -793,7 +803,7 @@ export function CalendarApp(): React.ReactElement {
               </section>
             )}
           </div>
-          <details className="holiday-source">
+          {holidaySource && holidayData && <details className="holiday-source">
             <summary>数据来源<span className="select-caret" aria-hidden="true" /></summary>
             <p>
               {holidayData.years[viewYear]
@@ -805,11 +815,11 @@ export function CalendarApp(): React.ReactElement {
             {holidayData.checkedAt && (
               <p>
                 检查时间：
-                {new Date(holidayData.checkedAt).toLocaleDateString('zh-CN')}
+                {new Date(holidayData.checkedAt).toLocaleDateString('zh-CN', { timeZone: timeZone || undefined })}
               </p>
             )}
             {holidayData.status === 'offline' && (
-              <p>检查失败，{HOLIDAY_RETRY_MINUTES} 分钟后重新打开日历或恢复联网时会重试。</p>
+              <p>检查失败，{holidaySource.HOLIDAY_RETRY_MINUTES} 分钟后重新打开日历或恢复联网时会重试。</p>
             )}
             {!holidayData.persisted && (
               <p>无法保存检查记录，重启后可能重新联网。</p>
@@ -819,7 +829,7 @@ export function CalendarApp(): React.ReactElement {
                 通知原文：<span className="source-url">{url}</span>
               </p>
             ))}
-          </details>
+          </details>}
         </footer>
       </section>
     </main>

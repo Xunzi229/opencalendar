@@ -13,7 +13,7 @@ mod subscription;
 mod tray_position;
 mod update;
 
-use chrono::{Datelike, Local, NaiveDate, TimeZone};
+use chrono::{DateTime, Datelike, FixedOffset, Local, NaiveDate, TimeZone, Utc};
 use reqwest::Client;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,12 @@ const SETTINGS_WINDOW_HEIGHT: i32 = 460;
 const FOCUS_HIDE_DELAY_MILLIS: u64 = 350;
 const TRAY_TOGGLE_SUPPRESS_MILLIS: u64 = 250;
 
+struct TrayDate {
+  date: NaiveDate,
+  offset: Option<FixedOffset>,
+  native_icon: bool,
+}
+
 struct AppState {
   autostart: Mutex<autostart::Autostart>,
   config_path: PathBuf,
@@ -51,7 +57,7 @@ struct AppState {
   last_main_window_hidden_at: Mutex<Option<Instant>>,
   main_window_took_focus: Mutex<bool>,
   tray_anchor: Mutex<Option<(f64, f64, f64, f64)>>,
-  icon_date: Mutex<NaiveDate>,
+  tray_date: Mutex<TrayDate>,
   title_clock: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
   calendar_size: Mutex<(f64, f64)>,
 }
@@ -376,7 +382,11 @@ fn initialize_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
     main_window_took_focus: Mutex::new(false),
     tray_anchor: Mutex::new(None),
     title_clock: Mutex::new(None),
-    icon_date: Mutex::new(Local::now().date_naive()),
+    tray_date: Mutex::new(TrayDate {
+      date: Local::now().date_naive(),
+      offset: None,
+      native_icon: true,
+    }),
     calendar_size: Mutex::new((DEFAULT_WINDOW_WIDTH as f64, DEFAULT_WINDOW_HEIGHT as f64)),
   };
 
@@ -418,7 +428,7 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   let divider = PredefinedMenuItem::separator(app)?;
   let menu = Menu::with_items(app, &[&show, &settings, &divider, &quit])?;
   let app_handle = app.handle().clone();
-  let today = *app.state::<Arc<AppState>>().icon_date.lock().unwrap();
+  let today = app.state::<Arc<AppState>>().tray_date.lock().unwrap().date;
   let icon = date_icon::for_day(today.day())?;
   let tray_builder = TrayIconBuilder::with_id("calendar-tray")
     .menu(&menu)
@@ -767,9 +777,32 @@ fn position_window_near_tray(window: &WebviewWindow, requested: (f64, f64)) -> t
   Ok(window.set_position(position).is_ok())
 }
 
+fn tray_now(offset: Option<FixedOffset>) -> DateTime<FixedOffset> {
+  match offset {
+    Some(zone) => Utc::now().with_timezone(&zone),
+    None => Local::now().fixed_offset(),
+  }
+}
+
 #[tauri::command]
-fn set_tray_appearance(app: AppHandle, png: Option<Vec<u8>>, tooltip: String, clock: Option<String>) -> Result<(), String> {
-  set_title_clock(&app, clock.as_deref())?;
+fn set_tray_appearance(
+  app: AppHandle,
+  png: Option<Vec<u8>>,
+  tooltip: String,
+  clock: Option<String>,
+  offset_minutes: Option<i16>,
+) -> Result<(), String> {
+  let offset = offset_minutes
+    .map(|minutes| FixedOffset::east_opt(i32::from(minutes) * 60).ok_or("时区偏移无效"))
+    .transpose()?;
+  set_title_clock(&app, clock.as_deref(), offset)?;
+  {
+    let state = app.state::<Arc<AppState>>();
+    let mut tray = state.tray_date.lock().unwrap();
+    tray.offset = offset;
+    tray.native_icon = png.is_none() && !(cfg!(target_os = "macos") && clock.is_some());
+  }
+  update_date_icon(&app);
   #[cfg(target_os = "macos")]
   if clock.is_some() {
     let tray = app.tray_by_id("calendar-tray").unwrap();
@@ -784,13 +817,13 @@ fn set_tray_image(app: AppHandle, png: Option<Vec<u8>>, tooltip: String) -> Resu
   let tray = app.tray_by_id("calendar-tray").ok_or("找不到日历托盘")?;
   let icon = match png {
     Some(bytes) => tauri::image::Image::from_bytes(&bytes),
-    None => date_icon::for_day(Local::now().day()),
+    None => date_icon::for_day(app.state::<Arc<AppState>>().tray_date.lock().unwrap().date.day()),
   }.map_err(|error| error.to_string())?;
   tray.set_icon(Some(icon)).map_err(|error| error.to_string())?;
   tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string())
 }
 
-fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String> {
+fn set_title_clock(app: &AppHandle, pattern: Option<&str>, offset: Option<FixedOffset>) -> Result<(), String> {
   let state = app.state::<Arc<AppState>>();
   let mut task = state.title_clock.lock().unwrap();
   if let Some(previous) = task.take() {
@@ -810,7 +843,7 @@ fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String>
     .map_err(|error| error.to_string())?;
   #[cfg(target_os = "macos")]
   let initial = {
-    let text = Local::now().format_with_items(items.iter()).to_string();
+    let text = tray_now(offset).format_with_items(items.iter()).to_string();
     tray.set_title(Some(&text)).map_err(|error| error.to_string())?;
     // 纯日号、月日和星期由跨日通知更新，无需每秒计时。
     if !pattern.contains('%') { return Ok(()); }
@@ -823,7 +856,7 @@ fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String>
   *task = Some(tauri::async_runtime::spawn(async move {
     let mut last = initial;
     loop {
-      let now = Local::now();
+      let now = tray_now(offset);
       let next = now.format_with_items(items.iter()).to_string();
       if next != last {
         // Windows 的托盘不支持标题，使用和设置预览相同的画布绘制图标。
@@ -840,13 +873,18 @@ fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String>
 }
 
 fn update_date_icon(app: &AppHandle) {
-  let today = Local::now().date_naive();
   let state = app.state::<Arc<AppState>>();
-  let icon = date_icon::for_changed_date(&mut state.icon_date.lock().unwrap(), today);
-  let Ok(Some(icon)) = icon else { return; };
-  if let Some(tray) = app.tray_by_id("calendar-tray") {
-    let _ = tray.set_icon(Some(icon.clone()));
-    let _ = tray.set_tooltip(Some(format!("日历 · {today}")));
+  let (today, icon, native_icon) = {
+    let mut tray = state.tray_date.lock().unwrap();
+    let today = tray_now(tray.offset).date_naive();
+    let Ok(Some(icon)) = date_icon::for_changed_date(&mut tray.date, today) else { return; };
+    (today, icon, tray.native_icon)
+  };
+  if native_icon {
+    if let Some(tray) = app.tray_by_id("calendar-tray") {
+      let _ = tray.set_icon(Some(icon.clone()));
+      let _ = tray.set_tooltip(Some(format!("日历 · {today}")));
+    }
   }
   if let Some(window) = app.get_webview_window("main") {
     let _ = window.set_icon(icon);
@@ -899,16 +937,22 @@ fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -
 fn start_clock_broadcast(app: AppHandle) {
   tauri::async_runtime::spawn(async move {
     let mut last = read_clock_snapshot();
+    let mut last_custom_minute = None;
 
     loop {
       tokio::time::sleep(Duration::from_secs(CLOCK_POLL_INTERVAL_SECONDS)).await;
 
       let next = read_clock_snapshot();
+      // 非系统时区由前端 Intl 识别夏令时变化和跨日，复用原有轮询。
+      let custom_minute = app.state::<Arc<AppState>>().tray_date.lock().unwrap()
+        .offset.map(|_| Utc::now().timestamp() / 60);
 
       if next.date_key != last.date_key
         || next.timezone_offset != last.timezone_offset
         || next.time_zone != last.time_zone
+        || custom_minute != last_custom_minute
       {
+        last_custom_minute = custom_minute;
         last = next.clone();
         update_date_icon(&app);
         let _ = app.emit("clock-changed", next);

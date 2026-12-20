@@ -26,7 +26,7 @@ test('离线内置安排与仓库同步结果一致，包含 2027 年调休', as
   const published = JSON.parse(
     await readFile(new URL('../holidays.json', import.meta.url), 'utf8'),
   )
-  const { holidayRangesByYear } = await loadRenderer('calendar')
+  const { holidayRangesByYear } = await loadRenderer('holidayData')
   const sync = createHolidaySync(storage(), async () => response(published))
   assert.deepEqual((await sync.check()).years, holidayRangesByYear)
   const year = holidayRangesByYear[2027]

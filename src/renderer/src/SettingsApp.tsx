@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
-import { buildMonthDays, buildHolidayMap, classNames, formatDate, text, weekDaysFor } from './calendar'
+import { buildMonthDays, buildHolidayMap, calendarClock, classNames, parseDate, text, weekDaysFor } from './calendar'
 import { formatTrayDate } from './trayDate'
 import { SettingsIcon, type SettingsIconName } from './SettingsIcon'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
-import { usePreferences } from './usePreferences'
+import { useHolidayData, usePreferences } from './usePreferences'
+import { TimeZoneSetting } from './TimeZoneSetting'
 import { useUpdate } from './useUpdate'
 import { UpdatePanel } from './UpdatePanel'
 import { SubscriptionSettings } from './SubscriptionSettings'
@@ -29,17 +30,23 @@ export function SettingsApp(): React.ReactElement {
   )
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
+  const { timeZone, holidaysEnabled } = preferences
+  const holidaySource = useHolidayData(holidaysEnabled)
   const update = useUpdate()
-  const [today, setToday] = useState(() => new Date())
+  const [clock, setClock] = useState(() => calendarClock(new Date(), timeZone))
+  const today = useMemo(() => parseDate(clock.dateKey), [clock.dateKey])
   useEffect(() => {
     let midnight: number
     function refreshToday() {
       const now = new Date()
-      setToday(now)
+      const nextClock = calendarClock(now, timeZone)
+      setClock(previous => previous.dateKey === nextClock.dateKey && previous.offsetMinutes === nextClock.offsetMinutes
+        ? previous : nextClock)
       window.clearTimeout(midnight)
-      // 按本地下一次午夜调度，夏令时切换当天不一定有 24 小时。
-      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-      midnight = window.setTimeout(refreshToday, next.getTime() - now.getTime())
+      const next = nextClock.offsetMinutes === undefined
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime()
+        : Date.parse(nextClock.dateKey) + 86_400_000 - nextClock.offsetMinutes * 60_000
+      midnight = window.setTimeout(refreshToday, next - now.getTime())
     }
     refreshToday()
     const unsubscribe = desktopApi.onClockChanged(refreshToday)
@@ -49,9 +56,9 @@ export function SettingsApp(): React.ReactElement {
       unsubscribe()
       window.removeEventListener('focus', refreshToday)
     }
-  }, [])
+  }, [timeZone])
   const dateIcon = (
-    <time className="settings-date-icon" dateTime={formatDate(today)}
+    <time className="settings-date-icon" dateTime={clock.dateKey}
       aria-label={formatTrayDate('今天 M月D日 dddd', today)}>
       <span>{formatTrayDate('ddd', today)}</span>
       <strong>{today.getDate()}</strong>
@@ -60,10 +67,11 @@ export function SettingsApp(): React.ReactElement {
   const weekDays = weekDaysFor(preferences.weekStart)
   // 固定在春节前有补班的这一周，切换起始日后仍能预览休班标记。
   const preview = useMemo(() => {
-    const days = buildMonthDays(2026, 2, buildHolidayMap(2026), new Date(2026, 1, 11), preferences.weekStart)
+    const holidays = buildHolidayMap(2026, holidaySource?.holidayRangesByYear[2026])
+    const days = buildMonthDays(2026, 2, holidays, new Date(2026, 1, 11), preferences.weekStart)
     const start = Math.floor(days.findIndex(day => day.isToday) / 7) * 7
     return days.slice(start, start + 7)
-  }, [preferences.weekStart])
+  }, [preferences.weekStart, holidaySource])
   const [preferenceMessage, setPreferenceMessage] = useState('')
   const [keyLoading, setKeyLoading] = useState(true)
   const [keyLoadFailed, setKeyLoadFailed] = useState(false)
@@ -184,7 +192,7 @@ export function SettingsApp(): React.ReactElement {
   function updatePreference(patch: Partial<CalendarPreferences>): void {
     try {
       savePreferences(patch)
-      setPreferenceMessage('已保存个性化设置')
+      setPreferenceMessage('')
     } catch {
       setPreferenceMessage('保存失败，请检查本地存储后重试')
     }
@@ -358,6 +366,7 @@ export function SettingsApp(): React.ReactElement {
               className="settings-group settings-appearance-group"
               aria-label="日历显示"
             >
+              <TimeZoneSetting timeZone={timeZone} onChange={value => updatePreference({ timeZone: value })} />
               {(
                 [
                   ['showLunar', '显示农历', '在日期下方显示农历或内置节日名称'],
@@ -372,7 +381,7 @@ export function SettingsApp(): React.ReactElement {
                   <div>
                     <strong id={`preference-${key}`}>{title}</strong>
                     <p className="settings-hint" id={`preference-${key}-hint`}>
-                      {description}
+                      {key === 'showBadges' && !holidaysEnabled ? '请先在「节日订阅」中启用法定节假日' : description}
                     </p>
                   </div>
                   <button
@@ -381,7 +390,8 @@ export function SettingsApp(): React.ReactElement {
                     className="settings-switch"
                     aria-labelledby={`preference-${key}`}
                     aria-describedby={`preference-${key}-hint`}
-                    aria-checked={preferences[key]}
+                    disabled={key === 'showBadges' && !holidaysEnabled}
+                    aria-checked={preferences[key] && (key !== 'showBadges' || holidaysEnabled)}
                     onClick={() => updatePreference({ [key]: !preferences[key] })}
                   >
                     <span />
@@ -392,6 +402,7 @@ export function SettingsApp(): React.ReactElement {
             {supportsTrayAppearance && (
               <TrayAppearance
                 today={today}
+                offsetMinutes={clock.offsetMinutes}
                 style={preferences.trayStyle}
                 format={preferences.trayFormat}
                 clock={preferences.trayClock}
@@ -410,7 +421,25 @@ export function SettingsApp(): React.ReactElement {
             id="settings-subscriptions"
             hidden={page !== 'subscriptions'}
           >
-            <SubscriptionSettings onBusyChange={setSubscriptionBusy} />
+            <section className="settings-group settings-toggle-row holiday-setting">
+              <div>
+                <strong id="holiday-setting-label">启用法定节假日</strong>
+                <p className="settings-hint" id="holiday-setting-hint">中国大陆放假调休和假期倒计时，独立于下方订阅。</p>
+              </div>
+              <button
+                type="button"
+                className="settings-switch"
+                role="switch"
+                aria-labelledby="holiday-setting-label"
+                aria-describedby="holiday-setting-hint"
+                aria-checked={holidaysEnabled}
+                onClick={() => updatePreference({ holidaysEnabled: !holidaysEnabled })}
+              >
+                <span />
+              </button>
+            </section>
+            {preferenceMessage && <p role="alert" className="settings-feedback" data-status="error">{preferenceMessage}</p>}
+            <SubscriptionSettings timeZone={timeZone} onBusyChange={setSubscriptionBusy} />
           </div>
           <div
             className="settings-page"

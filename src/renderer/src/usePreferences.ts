@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { preferencesKey, readPreferences } from './preferences'
 import { isDarkColor } from './trayDate'
 
+export function useHolidayData(enabled: boolean) {
+  const [data, setData] = useState<typeof import('./holidayData') | null>(null)
+  useEffect(() => {
+    if (enabled && !data) void import('./holidayData').then(setData)
+  }, [enabled, data])
+  return enabled ? data : null
+}
+
 export function useTrayForeground(background: string, foreground: string) {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => {
