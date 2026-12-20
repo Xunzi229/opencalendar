@@ -11,7 +11,6 @@ export const subscriptionColors = [
 ]
 
 export const appleCalendars = [
-  ['cn_zh', '中国大陆'],
   ['hk_zh', '中国香港'],
   ['tw_zh', '中国台湾'],
   ['jp_ja', '日本'],
@@ -19,7 +18,8 @@ export const appleCalendars = [
 ].map(([id, region], index) => ({
   url: `https://calendars.icloud.com/holidays/${id}.ics`,
   name: `${region}节假日`,
-  color: subscriptionColors[index].value,
+  // 保留其余地区原有的预设颜色。
+  color: subscriptionColors[index + 1].value,
 }))
 
 export interface Subscription {

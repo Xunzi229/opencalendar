@@ -7,7 +7,7 @@ export default defineConfig({
   root: 'src/renderer',
   base: './',
   server: {
-    // Apple 的订阅源未开放跨域，开发预览只转发预设的五个路径。
+    // Apple 的订阅源未开放跨域，开发预览只转发预设路径。
     proxy: Object.fromEntries(appleCalendars.map(({ url }) => {
       const { origin, pathname } = new URL(url)
       return [`^${pathname.replace('.', '\\.')}$`, { target: origin, changeOrigin: true }]
