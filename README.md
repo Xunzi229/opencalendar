@@ -6,7 +6,7 @@
 
 ## 界面示例
 
-以下截图来自 macOS 版 OpenCalendar v0.2.7。
+以下截图来自 macOS 版 OpenCalendar。
 
 | 月历与假期倒计时 | 每周起始日与显示选项 |
 | :---: | :---: |
@@ -140,7 +140,9 @@ Windows ARM64 提供 NSIS 安装程序，Windows x64 另提供 MSI；macOS 提�
 
 `src/renderer/public/calendar-icon.svg` 是新版 macOS 风格日历图标的矢量原稿（固定数字 17 是品牌图案，不表示当天日期）。编辑后执行 `npm run icons`，自动更新 Tauri 各平台图标，以及 `resources/icon.png` 和 `resources/icon.ico`。网页标识及 favicon 直接使用同一 SVG。
 
-托盘日期由 `scripts/generate-date-icons.mjs` 单独生成，采用大号深色数字、白底和窄红条，并输出 64px PNG，适配小尺寸托盘和高 DPI；应用标题栏保留带装饰的日期图标。
+设置侧栏和「关于」页的图标显示本地星期和日号，到午夜自动换日。浏览其他月份或更改每周起始日不会改变图标上的日期。
+
+托盘日期由 `scripts/generate-date-icons.mjs` 单独生成，采用大号深色数字、白底和窄红条，并输出 64px PNG，适配小尺寸托盘和高 DPI。
 
 Windows 和 macOS 上，月历对准托盘图标中心，从底部任务栏向上弹出，从顶部菜单栏或任务栏向下弹出。切换月份或展开详情时保持对齐，靠近屏幕边缘时向内移动以显示完整窗口。Windows 与任务栏之间留 1 个逻辑像素。Linux 无法获取托盘图标位置，沿用工作区右下角定位。
 
