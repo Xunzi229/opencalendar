@@ -1,39 +1,33 @@
-## OpenCalendar v0.2.6
+## OpenCalendar v0.2.7
 
-本次更新加入节日订阅和 macOS 菜单栏时钟，重新设计了月历与设置窗口。**每周默认从周日开始**，习惯周一开头的用户可在「设置 → 个性化 → 每周起始日」中切换。
+新增正式版更新提醒，重新设计设置页的按钮、开关和图标，支持浅色与深色外观。
 
-[查看界面示例与使用说明](https://github.com/Xunzi229/opencalendar/blob/v0.2.6/README.md#界面示例) · [查看自 v0.2.5 以来的全部改动](https://github.com/Xunzi229/opencalendar/compare/v0.2.5...v0.2.6)
+**从 v0.2.6 或更早正式版升级，请先手动下载。** 下载完成后，从托盘菜单退出旧版，再运行安装包。使用免安装版的用户可以直接替换原文件。
 
-### 节日订阅与放假安排
+如果你使用的是已带更新功能的测试包，可在「设置 → 关于」中点击「检查更新」，直接获取本次正式版。
 
-- 从月历底部进入「订阅」，可直接添加 Apple 提供的中国大陆、中国香港、中国台湾、日本或美国节假日日历，也可粘贴 `https://` 或 `webcal://` 格式的 ICS 链接。
-- 用不同颜色区分来源。点击日期查看当天节日，或从本月订阅列表跳转。订阅每天自动检查一次，离线时保留上次更新的内容。
-- 订阅只读取有标题的全天事件，无需登录 Apple 账户。订阅内容不会改变中国大陆法定休班标记或假期倒计时。
-- 新增 2027 年内置放假调休安排。应用每天最多检查一次仓库中的 [holidays.json](https://github.com/Xunzi229/opencalendar/blob/main/holidays.json)，后续更新放假安排无需重新安装。
+### 下载
 
-### 月历与菜单栏
-
-- 在「设置 → 个性化」中预览每周起始日，分别开关农历和休班标记。修改会自动保存并同步到月历。
-- macOS 可在原菜单栏位置显示日号、月/日、星期或自定义文字。选择「精确到秒」即可按 `YYYY-MM-DD HH:mm:ss` 实时显示日期和时间，也可随时恢复原始图标。Windows 保留原有日期图标。
-- 月历支持横向拉宽至默认宽度的 1.5 倍，高度随内容调整。Windows 和 macOS 的弹窗会对齐托盘图标，靠近屏幕边缘时自动向内移动。
-- 年份列表可以向前、向后连续滚动。重新打开月历时会收起上次展开的菜单。
-
-### 窗口与托盘修复
-
-- 同一用户只运行一个实例。月历和设置互斥显示，点击桌面或其他窗口会自动收起设置。
-- 修复点击设置右上角关闭按钮后，下次从托盘菜单打开设置需要点击两次的问题。移除右键菜单中多余的「隐藏日历」。
-- 修复月历和设置窗口四角的白边与阴影叠层，改善切换月份和展开详情时的定位。
-
-### 下载与升级
-
-升级前请先从托盘退出旧版。展开本页下方的 **Assets**，按系统和处理器选择文件。
-
-| 系统 | 处理器与文件名 | 安装方式 |
+| 系统 | x64（Intel / AMD） | ARM64 |
 | --- | --- | --- |
-| Windows | `Windows_x64` 或 `Windows_arm64` | `-setup.exe` 为安装版，普通 `.exe` 为免安装版，x64 另有 `.msi` |
-| macOS | Apple 芯片选 `macOS_aarch64`，Intel 选 `macOS_x64` | 打开 `.dmg`，将应用拖入「应用程序」，或解压 `.app.tar.gz` |
-| Linux | x64 选 `amd64` 或 `x86_64`，ARM64 选 `arm64` 或 `aarch64` | 按发行版选择 `.deb`、`.rpm` 或 `.AppImage` |
+| Windows | [安装版](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Windows_x64-setup.exe) · [免安装版](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Windows_x64.exe) · [MSI](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Windows_x64.msi) | [安装版](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Windows_arm64-setup.exe) · [免安装版](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Windows_arm64.exe) |
+| macOS | [DMG](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_macOS_x64.dmg) · [应用压缩包](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_macOS_x64.app.tar.gz) | [DMG](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_macOS_aarch64.dmg) · [应用压缩包](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_macOS_aarch64.app.tar.gz) |
+| Linux | [DEB](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_amd64.deb) · [RPM](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_x86_64.rpm) · [AppImage](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_amd64.AppImage) | [DEB](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_arm64.deb) · [RPM](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_aarch64.rpm) · [AppImage](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/Calendar_0.2.7_Linux_aarch64.AppImage) |
 
-Windows 免安装版需要 WebView2 Runtime。Linux 桌面需支持 AppIndicator。此版本未配置 Windows 代码签名或 Apple 公证，可用附件中的 `SHA256SUMS.txt` 核对下载文件。
+- Windows 免安装版需要 WebView2 Runtime。macOS 使用 M 系列芯片的设备请选择 ARM64。Linux 桌面需支持 AppIndicator。
+- 本版未配置 Windows 代码签名或 Apple 公证。可下载 [SHA256SUMS.txt](https://github.com/Xunzi229/opencalendar/releases/download/v0.2.7/SHA256SUMS.txt) 核对文件。
 
-应用启动后驻留系统托盘或菜单栏，点击图标即可打开月历。查看农历、假期和订阅无需密钥，黄历宜忌需在「设置 → 黄历服务」中填写自己的 TianAPI Key。
+### 软件更新
+
+- 从本版起，桌面端默认在启动或跨日时检查 GitHub 最新正式版，每天最多自动检查一次。发现新版本时，月历齿轮和设置侧栏的「关于」旁会出现红点。
+- 在「设置 → 关于」可手动检查更新、查看发布说明或关闭自动检查。网络异常时会保留上次获取的版本信息，可手动重试。
+- 点击「下载更新」后，默认浏览器会下载匹配当前应用架构的安装包。下载完成后由你手动安装。Windows 默认提供安装版，需要免安装版时请从发布页下载。
+
+### 设置界面
+
+- 设置面板和卡片采用半透明背景，侧栏和「关于」页换用简洁的线条图标，当前分类以紫靛色标记。
+- 「保存」「检查更新」等主要操作使用高对比度实色按钮，「完成」「取消」采用半透明样式。开关和选中项随浅色、深色模式调整。
+
+![OpenCalendar v0.2.7 软件更新面板](https://raw.githubusercontent.com/Xunzi229/opencalendar/v0.2.7/html/screenshots/settings-checked.png)
+
+[查看完整界面示例和使用说明](https://github.com/Xunzi229/opencalendar/blob/v0.2.7/README.md#界面示例) · [查看自 v0.2.6 以来的改动](https://github.com/Xunzi229/opencalendar/compare/v0.2.6...v0.2.7)

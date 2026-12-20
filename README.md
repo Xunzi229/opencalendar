@@ -2,11 +2,11 @@
 
 一款常驻系统托盘的中文桌面日历，支持 Windows、macOS 和 Linux。点击图标即可查看农历、放假调休、假期倒计时和订阅的节日。
 
-**[下载最新正式版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.6 更新说明与安装指南](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.6) · [节日订阅教程](#节日订阅)
+**[下载最新正式版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.7 更新说明与下载](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.7) · [软件更新](#软件更新) · [节日订阅教程](#节日订阅)
 
 ## 界面示例
 
-以下截图来自 macOS 版 OpenCalendar。
+以下截图来自 macOS 版 OpenCalendar v0.2.7。
 
 | 月历与假期倒计时 | 每周起始日与显示选项 |
 | :---: | :---: |
@@ -25,7 +25,7 @@
 
 选择「精确到秒」后，菜单栏中的实际效果如下。
 
-![菜单栏单行显示 2026-12-20 05:49:33](html/screenshots/bar-seconds.png)
+![菜单栏以单行显示年月日和时分秒](html/screenshots/bar-seconds.png)
 
 </details>
 
@@ -43,6 +43,8 @@
 - 如需查看宜忌，在“设置 → 黄历服务”中保存 TianAPI Key。桌面端使用 SQLite 缓存黄历数据。
 
 ## 软件更新
+
+从 v0.2.6 或更早的正式版升级，请先[手动下载新版](https://github.com/Xunzi229/opencalendar/releases/latest)。从 v0.2.7 起，可在「设置 → 关于」中检查后续更新。
 
 桌面端默认在启动或跨日时检查 GitHub 最新正式版，每天最多自动检查一次。发现新版本时，月历的设置按钮和「关于」旁会出现红点。打开「设置 → 关于」可手动检查、查看发布说明或关闭自动检查。
 
