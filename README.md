@@ -2,16 +2,16 @@
 
 常驻系统托盘或菜单栏的中文桌面日历，支持 Windows、macOS 和 Linux。点击图标就能查看农历、放假调休和下个假期倒计时。
 
-**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.8 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.8) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
+**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.9 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.9) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
 
 ## 界面示例
 
 | 月历与假期倒计时 | 个性化设置 |
 | :---: | :---: |
-| ![月历中的农历、休班标记和假期倒计时](html/screenshots/calendar.png) | ![每周起始日、农历和休班标记设置](html/screenshots/settings-appearance.png) |
+| ![月历中的农历、休班标记和假期倒计时](html/screenshots/calendar.png) | ![时区、每周起始日、农历和休班标记设置](html/screenshots/settings-appearance.png) |
 
 <details>
-<summary>查看更多 macOS 截图</summary>
+<summary>查看更多截图</summary>
 
 | 放假安排与通知来源 | 元旦假期与订阅节日 |
 | :---: | :---: |
@@ -23,7 +23,7 @@
 
 | 节日订阅 | 菜单栏时钟 |
 | :---: | :---: |
-| ![按颜色区分订阅的日历](html/screenshots/settings-sources.png) | ![自定义日期和时间格式](html/screenshots/settings-clock.png) |
+| ![法定节假日开关和按颜色区分的订阅日历](html/screenshots/settings-sources.png) | ![自定义日期和时间格式](html/screenshots/settings-clock.png) |
 
 ![macOS 菜单栏显示年月日和时分秒](html/screenshots/bar-seconds.png)
 
@@ -37,8 +37,8 @@
 
 ## 常用功能
 
-- **放假调休**　「休」标记放假，「班」标记补班。中国大陆放假安排离线可查，联网后自动更新。点击「数据来源」可查看通知出处。
-- **个性化**　在「设置 → 个性化」中切换周日或周一开头，也可以隐藏农历或休班标记。
+- **放假调休**　「休」标记放假，「班」标记补班。中国大陆放假安排离线可查，联网后自动更新。点击「数据来源」可查看通知出处。可在「设置 → 节日订阅」中关闭法定节假日。
+- **个性化**　在「设置 → 个性化」中切换周日或周一开头，也可以隐藏农历或休班标记，并搜索选择时区。
 - **节日订阅**　点击月历下方的「订阅」，选择地区或粘贴日历链接。点击带彩色圆点的日期即可查看节日。
 - **菜单栏时钟（macOS）**　在「设置 → 个性化 → 菜单栏显示」中自定义日期和时间格式，可精确到秒。
 - **黄历宜忌**　在「设置 → 黄历服务」中填入 TianAPI Key 即可开启。
