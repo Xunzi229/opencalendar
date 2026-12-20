@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(target_os = "windows"))]
 use tauri::LogicalPosition;
 use tauri::{
-  menu::{Menu, MenuItem},
+  menu::{IconMenuItem, Menu, PredefinedMenuItem},
   Position,
   Rect,
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -367,11 +367,16 @@ fn initialize_database(path: &Path) -> Result<(), String> {
 }
 
 fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
-  let show = MenuItem::with_id(app, "show", "显示日期", true, None::<&str>)?;
-  let hide = MenuItem::with_id(app, "hide", "隐藏日历", true, None::<&str>)?;
-  let settings = MenuItem::with_id(app, "settings", "设置", true, None::<&str>)?;
-  let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-  let menu = Menu::with_items(app, &[&show, &hide, &settings, &quit])?;
+  let item = |id: &str, label: &str, png: &[u8]| {
+    let icon = tauri::image::Image::from_bytes(png)?;
+    IconMenuItem::with_id(app, id, label, true, Some(icon), None::<&str>)
+  };
+  let show = item("show", "显示日历", include_bytes!("../icons/menu/show.png"))?;
+  let hide = item("hide", "隐藏日历", include_bytes!("../icons/menu/hide.png"))?;
+  let settings = item("settings", "设置…", include_bytes!("../icons/menu/settings.png"))?;
+  let quit = item("quit", "退出 OpenCalendar", include_bytes!("../icons/menu/quit.png"))?;
+  let divider = PredefinedMenuItem::separator(app)?;
+  let menu = Menu::with_items(app, &[&show, &hide, &settings, &divider, &quit])?;
   let app_handle = app.handle().clone();
   let today = *app.state::<Arc<AppState>>().icon_date.lock().unwrap();
   let icon = date_icon::for_day(today.day())?;
