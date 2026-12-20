@@ -3,6 +3,7 @@ import type { WeekStart } from './calendar'
 export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
 
 export interface CalendarPreferences {
+  autoCheckUpdates: boolean
   weekStart: WeekStart
   showLunar: boolean
   showBadges: boolean
@@ -16,6 +17,7 @@ export interface CalendarPreferences {
 
 export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
+  autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
@@ -38,6 +40,7 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const record = value as Record<string, unknown>
     const { trayStyle, trayFormat, trayClockFormat } = record
     return {
+      autoCheckUpdates: record.autoCheckUpdates !== false,
       weekStart: record.weekStart === 'monday' ? 'monday' : 'sunday',
       showLunar:
         typeof record.showLunar === 'boolean' ? record.showLunar : true,

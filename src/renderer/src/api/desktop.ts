@@ -1,6 +1,7 @@
 import { listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
 import { appleCalendars } from '../subscriptions'
+import { githubReleaseTag } from '../updates'
 import type {
   AlmanacRecord,
   AlmanacResult,
@@ -8,6 +9,8 @@ import type {
 import type { ClockSnapshot } from '../../../shared/clock/types'
 
 export interface DesktopApi {
+  latestReleaseTag(): Promise<string>
+  openUpdate(version: string, download: boolean): Promise<void>
   onTrayClock(listener: (text: string) => void): () => void
   setTrayImage(icon: string, tooltip: string): Promise<void>
   setTrayAppearance(icon: string | null, tooltip: string, clock: string | null): Promise<void>
@@ -80,6 +83,10 @@ function subscribe<T>(
 }
 
 const browserDesktopApi: DesktopApi = {
+  latestReleaseTag: githubReleaseTag,
+  async openUpdate(version) {
+    window.open(`https://github.com/Xunzi229/opencalendar/releases/tag/v${version}`, '_blank', 'noopener')
+  },
   onTrayClock() { return () => {} },
   async setTrayImage() {},
   async setTrayAppearance() {},
@@ -184,6 +191,12 @@ function trayPng(icon: string): number[] {
 }
 
 const tauriDesktopApi: DesktopApi = {
+  latestReleaseTag() {
+    return invoke<string>('latest_release_tag').catch(githubReleaseTag)
+  },
+  openUpdate(version, download) {
+    return invoke('open_update', { version, download })
+  },
   onTrayClock(listener) {
     return subscribe<string>('tray-clock', listener)
   },

@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { buildMonthDays, buildHolidayMap, classNames, text, weekDaysFor } from './calendar'
+import { SettingsIcon } from './SettingsIcon'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
+import { useUpdate } from './useUpdate'
+import { UpdatePanel } from './UpdatePanel'
 import { SubscriptionSettings } from './SubscriptionSettings'
 import { TrayAppearance } from './TrayAppearance'
 import { version } from '../../../package.json'
@@ -17,52 +20,6 @@ const settingsPages: { id: SettingsPage; label: string; icon: string }[] = [
   { id: 'about', label: '关于', icon: 'info' },
 ]
 
-function SettingsIcon({ name }: { name: string }): React.ReactElement {
-  return (
-    <svg
-      className={`settings-icon icon-${name}`}
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {name === 'appearance' ? (
-        <>
-          <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.2-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" />
-          <path d="M7 10h.01M10 6h.01M15 6h.01M18 10h.01" />
-        </>
-      ) : name === 'subscriptions' ? (
-        <>
-          <rect x="3" y="5" width="18" height="16" rx="3" />
-          <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
-        </>
-      ) : name === 'menu' ? (
-        <path d="M4 6h16M4 12h16M4 18h16" />
-      ) : name === 'power' ? (
-        <>
-          <path d="M12 3v8" />
-          <path d="M6.4 5.8a9 9 0 1 0 11.2 0" />
-        </>
-      ) : name === 'info' ? (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 11v6M12 7h.01" />
-        </>
-      ) : (
-        <>
-          <rect x="4" y="5" width="16" height="16" rx="3" />
-          <path d="M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2" />
-        </>
-      )}
-    </svg>
-  )
-}
-
 export function SettingsApp(): React.ReactElement {
   const [page, setPage] = useState<SettingsPage>(() =>
     new URLSearchParams(window.location.search).get('page') === 'subscriptions'
@@ -71,6 +28,7 @@ export function SettingsApp(): React.ReactElement {
   )
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
+  const update = useUpdate()
   const weekDays = weekDaysFor(preferences.weekStart)
   // 固定在春节前有补班的这一周，切换起始日后仍能预览休班标记。
   const preview = useMemo(() => {
@@ -288,6 +246,7 @@ export function SettingsApp(): React.ReactElement {
                 type="button"
                 className="settings-nav-item"
                 aria-current={page === item.id ? 'page' : undefined}
+                data-update={item.id === 'about' ? update.available : undefined}
                 aria-controls={`settings-${item.id}`}
                 onClick={() => {
                   setPage(item.id)
@@ -591,16 +550,18 @@ export function SettingsApp(): React.ReactElement {
             id="settings-about"
             hidden={page !== 'about'}
           >
-            <img
-              className="settings-about-icon"
-              src="./calendar-icon.svg"
-              alt="OpenCalendar 图标"
+            <div className="about-brand">
+              <img className="settings-about-icon" src="./calendar-icon.svg" alt="" />
+              <div>
+                <h2>OpenCalendar</h2>
+                <span className="settings-version">版本 {version}</span>
+              </div>
+            </div>
+            <UpdatePanel
+              update={update}
+              automatic={preferences.autoCheckUpdates}
+              onToggle={() => updatePreference({ autoCheckUpdates: !preferences.autoCheckUpdates })}
             />
-            <h2>OpenCalendar</h2>
-            <p className="settings-about-description">
-              常驻系统托盘的中文日历
-            </p>
-            <span className="settings-version">版本 {version}</span>
             <div className="settings-feature-grid settings-group">
               {[
                 ['calendar', '农历月历', '公历与农历，一眼可见'],
@@ -615,13 +576,12 @@ export function SettingsApp(): React.ReactElement {
                 </div>
               ))}
             </div>
-            <p className="settings-about-repo">
-              github.com/Xunzi229/opencalendar
-            </p>
           </div>
           <footer className="settings-bottom-bar">
             <span role="status">
-              {closeError || (page !== 'about' && `OpenCalendar · ${version}`)}
+              {closeError || (page === 'about'
+                ? <span className="settings-about-repo">github.com/Xunzi229/opencalendar</span>
+                : `OpenCalendar · ${version}`)}
             </span>
             <button
               type="button"

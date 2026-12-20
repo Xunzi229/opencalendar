@@ -10,6 +10,7 @@ import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/deskto
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
 import { usePreferences, useTrayForeground } from './usePreferences'
+import { useUpdate } from './useUpdate'
 import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
@@ -63,6 +64,7 @@ export function CalendarApp(): React.ReactElement {
     () => calendarForDate(formatDate(new Date())),
   )
   const { todayKey, selectedDateKey, viewYear, viewMonth } = calendar
+  const { available } = useUpdate(preferences.autoCheckUpdates && isTauriRuntime() ? todayKey : undefined)
   const todayYear = Number(todayKey.slice(0, 4))
   const selectedIsToday = selectedDateKey === todayKey
   const [selectedHoliday, setSelectedHoliday] = useState<HolidayKey>('all')
@@ -557,8 +559,9 @@ export function CalendarApp(): React.ReactElement {
           </div>
           <button
             className="calendar-settings"
-            aria-label={text.settingsTitle}
-            title={text.settingsTitle}
+            data-update={available || undefined}
+            aria-label={available ? '设置，有新版本' : text.settingsTitle}
+            title={available ? `设置 · 发现新版本 ${available}` : text.settingsTitle}
             onClick={() => openSettings(false)}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden="true">

@@ -1,0 +1,47 @@
+.about-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: left;
+  margin-bottom: 9px;
+}
+.about-brand .settings-about-icon {
+  width: 52px;
+  filter: drop-shadow(0 4px 5px #26487520);
+}
+.update-panel.settings-group {
+  padding-block: 12px;
+  text-align: left;
+}
+.update-panel .settings-toggle-row + .settings-toggle-row {
+  border-top: 1px solid var(--calendar-border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.update-panel .settings-button {
+  flex-shrink: 0;
+}
+.update-links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.calendar-settings[data-update] {
+  position: relative;
+}
+.calendar-settings[data-update]::after, .settings-nav-item[data-update]::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(#ff666d, #dc143d);
+  box-shadow: 0 0 0 1.5px var(--calendar-surface);
+  margin-left: auto;
+}
+.calendar-settings[data-update]::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+}

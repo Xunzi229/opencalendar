@@ -11,6 +11,7 @@ mod autostart;
 mod date_icon;
 mod subscription;
 mod tray_position;
+mod update;
 
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use reqwest::Client;
@@ -325,6 +326,8 @@ fn main() {
       set_tray_image,
       report_calendar_size,
       subscription::fetch_holiday_calendar,
+      update::latest_release_tag,
+      update::open_update,
       get_almanac
     ])
     .build(context)

@@ -19,6 +19,7 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
   )
 
 const defaults = {
+  autoCheckUpdates: true,
   weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
@@ -38,6 +39,11 @@ test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
     parsePreferences('{"showLunar":false,"showBadges":"false"}'),
     { ...defaults, showLunar: false },
   )
+})
+
+test('旧配置默认自动检查更新，关闭后保留选择', () => {
+  assert.equal(parsePreferences('{"autoCheckUpdates":false}').autoCheckUpdates, false)
+  assert.equal(parsePreferences('{"autoCheckUpdates":"false"}').autoCheckUpdates, true)
 })
 
 test('每周默认从周日开始，可设置为周一', () => {

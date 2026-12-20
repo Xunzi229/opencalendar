@@ -141,6 +141,11 @@ button.subscription-event:hover {
   width: 10px;
   height: 10px;
 }
+.subscription-settings .subscription-dot,
+.subscription-colors button {
+  background-image: radial-gradient(ellipse at 45% 15%, #fffa, transparent 43%);
+  box-shadow: inset 0 -1px 2px #16305b33, 0 1px 2px #29407020;
+}
 .subscription-name {
   flex: 1;
   min-width: 0;
@@ -183,7 +188,9 @@ button.subscription-event:hover {
 .subscription-row .subscription-add {
   border-radius: 14px;
   padding-inline: 10px;
-  background: var(--calendar-blue-soft);
+  background: var(--settings-lens);
+  background-color: var(--calendar-blue-soft);
+  box-shadow: var(--glass-shadow);
   font-weight: 500;
 }
 .subscription-row .settings-text-button:hover:not(:disabled) {

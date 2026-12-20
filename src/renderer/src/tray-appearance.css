@@ -41,18 +41,19 @@
   justify-items: center;
   gap: 5px;
   padding: 7px 0;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: var(--calendar-muted-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--settings-lens);
+  box-shadow: var(--glass-shadow);
   font-size: 12px;
 }
 .tray-styles button:hover {
-  background: var(--glass-hover);
+  background-color: var(--glass-hover);
 }
 .tray-styles button[aria-pressed='true'] {
   color: var(--calendar-blue);
   border-color: currentColor;
-  background: var(--calendar-blue-soft);
+  background-color: var(--calendar-blue-soft);
 }
 .tray-colors, .tray-colors > div {
   display: flex;
@@ -107,22 +108,14 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   margin-top: 8px;
-  padding: 2px;
-  border-radius: 9px;
-  background: var(--calendar-muted-surface);
 }
 .tray-clock-formats button {
   padding: 3px 0;
-  border-radius: 7px;
+  border-radius: 12px;
   font-size: 12px;
 }
 .tray-clock-formats button:hover {
   background: var(--glass-hover);
-}
-.tray-clock-formats button[aria-pressed='true'] {
-  color: var(--calendar-blue);
-  background: var(--calendar-surface);
-  box-shadow: var(--glass-shadow);
 }
 .tray-hover-label {
   display: block;
