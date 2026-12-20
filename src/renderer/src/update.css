@@ -6,9 +6,8 @@
   text-align: left;
   margin-bottom: 9px;
 }
-.about-brand .settings-about-icon {
-  width: 52px;
-  filter: drop-shadow(0 4px 5px #26487520);
+.about-brand .settings-date-icon {
+  font-size: 52px;
 }
 .update-panel.settings-group {
   padding-block: 12px;

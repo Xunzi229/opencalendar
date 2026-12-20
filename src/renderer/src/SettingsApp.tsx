@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
-import { buildMonthDays, buildHolidayMap, classNames, text, weekDaysFor } from './calendar'
+import { buildMonthDays, buildHolidayMap, classNames, formatDate, text, weekDaysFor } from './calendar'
+import { formatTrayDate } from './trayDate'
 import { SettingsIcon, type SettingsIconName } from './SettingsIcon'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
@@ -29,6 +30,33 @@ export function SettingsApp(): React.ReactElement {
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
   const update = useUpdate()
+  const [today, setToday] = useState(() => new Date())
+  useEffect(() => {
+    let midnight: number
+    function refreshToday() {
+      const now = new Date()
+      setToday(now)
+      window.clearTimeout(midnight)
+      // 按本地下一次午夜调度，夏令时切换当天不一定有 24 小时。
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      midnight = window.setTimeout(refreshToday, next.getTime() - now.getTime())
+    }
+    refreshToday()
+    const unsubscribe = desktopApi.onClockChanged(refreshToday)
+    window.addEventListener('focus', refreshToday)
+    return () => {
+      window.clearTimeout(midnight)
+      unsubscribe()
+      window.removeEventListener('focus', refreshToday)
+    }
+  }, [])
+  const dateIcon = (
+    <time className="settings-date-icon" dateTime={formatDate(today)}
+      aria-label={formatTrayDate('今天 M月D日 dddd', today)}>
+      <span>{formatTrayDate('ddd', today)}</span>
+      <strong>{today.getDate()}</strong>
+    </time>
+  )
   const weekDays = weekDaysFor(preferences.weekStart)
   // 固定在春节前有补班的这一周，切换起始日后仍能预览休班标记。
   const preview = useMemo(() => {
@@ -214,7 +242,7 @@ export function SettingsApp(): React.ReactElement {
       <section className="settings-window">
         <aside className="settings-sidebar">
           <div className="settings-brand" data-tauri-drag-region>
-            <img src="./calendar-icon.svg" alt="" />
+            {dateIcon}
             <span>
               OpenCalendar<small>偏好设置</small>
             </span>
@@ -363,6 +391,7 @@ export function SettingsApp(): React.ReactElement {
             </section>
             {supportsTrayAppearance && (
               <TrayAppearance
+                today={today}
                 style={preferences.trayStyle}
                 format={preferences.trayFormat}
                 clock={preferences.trayClock}
@@ -551,7 +580,7 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'about'}
           >
             <div className="about-brand">
-              <img className="settings-about-icon" src="./calendar-icon.svg" alt="" />
+              {dateIcon}
               <div>
                 <h2>OpenCalendar</h2>
                 <span className="settings-version">版本 {version}</span>

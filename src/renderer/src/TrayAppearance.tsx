@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { desktopApi } from './api/desktop'
-import { parseDate } from './calendar'
 import type { CalendarPreferences, TrayStyle } from './preferences'
 import { defaultClockFormat, formatTrayDate, isDarkColor, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
 import { useTrayForeground } from './usePreferences'
@@ -27,7 +25,8 @@ const clockHint = windows
     ? '菜单栏文字单行显示，自动适配系统外观。'
     : '能否显示取决于桌面面板。'
 
-export function TrayAppearance({ style, format, clock, clockFormat, background, foreground, onChange }: {
+export function TrayAppearance({ today, style, format, clock, clockFormat, background, foreground, onChange }: {
+  today: Date
   style: TrayStyle
   format: string
   clock: boolean
@@ -36,8 +35,6 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
   foreground: string
   onChange: (patch: Partial<CalendarPreferences>) => void
 }) {
-  const [today, setToday] = useState(() => new Date())
-  useEffect(() => desktopApi.onClockChanged(({ dateKey }) => setToday(parseDate(dateKey))), [])
   const ink = useTrayForeground(background, foreground)
   const options = useMemo(() => styles.map(([id, label]) => {
     if (mac && id !== 'original') return { id, label, text: trayPresetText(id, today) }
