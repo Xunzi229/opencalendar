@@ -28,7 +28,7 @@ use tauri::{
 
 const CLOCK_POLL_INTERVAL_SECONDS: u64 = 30;
 const WINDOW_MARGIN: i32 = 12;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg(target_os = "macos")]
 const POPUP_CORNER_RADIUS: f64 = 28.0;
 const CALENDAR_TASKBAR_GAP: f64 = 1.0;
 const DEFAULT_WINDOW_WIDTH: i32 = 420;
@@ -247,7 +247,7 @@ fn main() {
       start_clock_broadcast(app.handle().clone());
 
       if let Some(window) = app.get_webview_window("main") {
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        #[cfg(target_os = "macos")]
         install_popup_glass(&window);
         let app_handle = app.handle().clone();
         window.on_window_event(move |event| {
@@ -414,6 +414,9 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
 fn show_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
   if let Some(window) = app.get_webview_window("main") {
+    if let Some(settings) = app.get_webview_window("settings") {
+      let _ = settings.hide();
+    }
     // 从菜单重开时重新查询图标位置，避免沿用上次点击的坐标。
     if let Ok(mut slot) = app.state::<Arc<AppState>>().tray_anchor.lock() {
       *slot = anchor;
@@ -446,13 +449,7 @@ fn hide_main_window(app: &AppHandle) {
 #[cfg_attr(target_os = "linux", tauri::command)]
 #[cfg_attr(not(target_os = "linux"), tauri::command(async))]
 fn open_settings(window: WebviewWindow, subscriptions: bool) -> Result<(), String> {
-  let app = window.app_handle();
-  open_settings_window(app, subscriptions).map_err(|error| error.to_string())?;
-  // 立即进入设置时，日历还在失焦保护期内，不会自动收起。
-  if window.is_visible().unwrap_or(false) {
-    hide_main_window(app);
-  }
-  Ok(())
+  open_settings_window(window.app_handle(), subscriptions).map_err(|error| error.to_string())
 }
 
 fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<()> {
@@ -465,6 +462,8 @@ fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<(
     build_settings_window(app, subscriptions)?
   };
   let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
+  // 从托盘菜单和月历进入设置都要先收起月历，不能依赖失焦事件。
+  hide_main_window(app);
   window.show()?;
   window.set_focus()
 }
@@ -494,7 +493,7 @@ fn build_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<
   }
 
   let window = builder.build()?;
-  #[cfg(any(target_os = "macos", target_os = "windows"))]
+  #[cfg(target_os = "macos")]
   install_popup_glass(&window);
   Ok(window)
 }
@@ -523,65 +522,6 @@ fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
       }
     }
   }
-}
-
-#[cfg(target_os = "windows")]
-fn install_popup_glass(window: &WebviewWindow) {
-  use std::cell::Cell;
-  use tauri::window::{Color, Effect, EffectsBuilder};
-
-  let (Ok(size), Ok(scale)) = (window.outer_size(), window.scale_factor()) else { return; };
-  // Acrylic 覆盖整个 HWND，必须先裁掉 CSS 圆角之外的底板。
-  if !set_popup_region(window, size, scale) {
-    return;
-  }
-  let _ = window.set_effects(
-    EffectsBuilder::new().effect(Effect::Acrylic).color(Color(247, 249, 255, 145)).build(),
-  );
-
-  let current = Cell::new((size, scale));
-  let popup = window.clone();
-  window.on_window_event(move |event| {
-    let (size, scale) = match event {
-      WindowEvent::Resized(size) => (*size, current.get().1),
-      WindowEvent::ScaleFactorChanged { scale_factor, new_inner_size, .. } => (*new_inner_size, *scale_factor),
-      _ => return,
-    };
-    if current.replace((size, scale)) != (size, scale) {
-      set_popup_region(&popup, size, scale);
-    }
-  });
-}
-
-#[cfg(target_os = "windows")]
-fn set_popup_region(window: &WebviewWindow, size: tauri::PhysicalSize<u32>, scale: f64) -> bool {
-  use std::ffi::c_void;
-
-  #[link(name = "gdi32")]
-  extern "system" {
-    fn CreateRoundRectRgn(left: i32, top: i32, right: i32, bottom: i32, width: i32, height: i32) -> *mut c_void;
-    fn DeleteObject(object: *mut c_void) -> i32;
-  }
-  #[link(name = "user32")]
-  extern "system" {
-    fn SetWindowRgn(hwnd: *mut c_void, region: *mut c_void, redraw: i32) -> i32;
-  }
-
-  let Ok(hwnd) = window.hwnd() else { return false; };
-  let diameter = (POPUP_CORNER_RADIUS * 2.0 * scale).round() as i32;
-  unsafe {
-    // GDI 生成的圆角区域不包含右、下边缘，补回最后一列和一行。
-    let region = CreateRoundRectRgn(0, 0, size.width as i32 + 1, size.height as i32 + 1, diameter, diameter);
-    if region.is_null() {
-      return false;
-    }
-    // 成功后由系统接管区域句柄。
-    if SetWindowRgn(hwnd.0, region, 1) == 0 {
-      DeleteObject(region);
-      return false;
-    }
-  }
-  true
 }
 
 #[cfg(target_os = "macos")]
