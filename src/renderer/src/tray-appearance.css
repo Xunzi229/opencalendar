@@ -94,6 +94,36 @@
   border-top: 1px solid var(--calendar-border);
   padding-top: 9px;
 }
+.tray-menu-text {
+  color: var(--calendar-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  overflow-x: auto;
+}
+.tray-clock-formats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin-top: 8px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--calendar-muted-surface);
+}
+.tray-clock-formats button {
+  padding: 3px 0;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.tray-clock-formats button:hover {
+  background: var(--glass-hover);
+}
+.tray-clock-formats button[aria-pressed='true'] {
+  color: var(--calendar-blue);
+  background: var(--calendar-surface);
+  box-shadow: var(--glass-shadow);
+}
 .tray-hover-label {
   display: block;
   margin-top: 10px;

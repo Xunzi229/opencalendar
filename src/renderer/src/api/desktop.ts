@@ -31,6 +31,8 @@ export interface DesktopApi {
 const BROWSER_API_KEY = 'calendar.tianApiKey'
 const MAX_CALENDAR_BYTES = 2 * 1024 * 1024
 
+export const supportsTrayAppearance = !navigator.userAgent.includes('Windows')
+
 export function isTauriRuntime(): boolean {
   if (typeof window === 'undefined') {
     return false

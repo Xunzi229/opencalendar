@@ -13,9 +13,16 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 })
-const { formatTrayDate, trayClockPattern, isDarkColor } = await import(
+const { formatTrayDate, trayClockPattern, isDarkColor, trayPresetText } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 )
+
+test('菜单栏预设以单行文字显示日号、月日和星期', () => {
+  const date = new Date(2026, 0, 4)
+  assert.equal(trayPresetText('day', date), '4')
+  assert.equal(trayPresetText('monthDay', date), '1/4')
+  assert.equal(trayPresetText('weekday', date), '周日')
+})
 
 test('自动字色能区分深色、浅色和不同亮度的彩色背景', () => {
   assert.equal(isDarkColor('#15161a'), true)

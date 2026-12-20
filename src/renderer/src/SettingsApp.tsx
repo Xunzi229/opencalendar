@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { desktopApi, isTauriRuntime } from './api/desktop'
+import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { buildMonthDays, buildHolidayMap, classNames, text, weekDaysFor } from './calendar'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
@@ -402,15 +402,17 @@ export function SettingsApp(): React.ReactElement {
                 </div>
               ))}
             </section>
-            <TrayAppearance
-              style={preferences.trayStyle}
-              format={preferences.trayFormat}
-              clock={preferences.trayClock}
-              clockFormat={preferences.trayClockFormat}
-              background={preferences.trayBackground}
-              foreground={preferences.trayForeground}
-              onChange={updatePreference}
-            />
+            {supportsTrayAppearance && (
+              <TrayAppearance
+                style={preferences.trayStyle}
+                format={preferences.trayFormat}
+                clock={preferences.trayClock}
+                clockFormat={preferences.trayClockFormat}
+                background={preferences.trayBackground}
+                foreground={preferences.trayForeground}
+                onChange={updatePreference}
+              />
+            )}
             <p className="settings-footnote" role="status">
               {preferenceMessage || '更改会自动保存，并同步到月历。'}
             </p>

@@ -6,11 +6,11 @@ import React, {
   useRef,
   useState,
 } from 'react'
-import { desktopApi, isTauriRuntime } from './api/desktop'
+import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
 import { usePreferences, useTrayForeground } from './usePreferences'
-import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPreview } from './trayDate'
+import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
@@ -81,7 +81,7 @@ export function CalendarApp(): React.ReactElement {
   const ink = useTrayForeground(trayBackground, trayForeground)
   const customTray = useRef(false)
   useEffect(() => {
-    if (!isTauriRuntime()) return
+    if (!isTauriRuntime() || !supportsTrayAppearance) return
     // 默认图标由原生端随日期更新，仅从自定义切回时需要主动恢复。
     const custom = trayClock || trayStyle !== 'original' || !!trayFormat
     if (!custom && !customTray.current) return
@@ -101,6 +101,11 @@ export function CalendarApp(): React.ReactElement {
       const text = formatTrayDate(trayClockFormat.trim() || defaultClockFormat, new Date())
       void desktopApi.setTrayAppearance(render(text), tooltip(text), clock).catch(failed)
       return unsubscribe
+    }
+    if (navigator.userAgent.includes('Macintosh')) {
+      const preset = trayStyle === 'original' ? null : trayPresetText(trayStyle, date)
+      void desktopApi.setTrayAppearance(null, formatTrayDate(trayFormat, date), clock ?? preset).catch(failed)
+      return
     }
     const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date, windows ? trayBackground : undefined, ink)
     void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(failed)

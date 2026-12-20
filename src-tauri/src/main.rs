@@ -680,7 +680,9 @@ fn tray_anchor(window: &WebviewWindow) -> Option<(f64, f64, f64, f64)> {
 fn tray_anchor_from_rect(rect: &Rect) -> Option<(f64, f64, f64, f64)> {
   let origin = rect.position.to_physical::<f64>(1.0);
   let size = rect.size.to_physical::<f64>(1.0);
-  if !(1.0..400.0).contains(&size.width) || !(1.0..400.0).contains(&size.height) {
+  // macOS 按标题内容分配宽度，Retina 下完整日期和时间可以超过 400 个物理像素。
+  if size.width < 1.0 || (!cfg!(target_os = "macos") && size.width >= 400.0)
+    || !(1.0..400.0).contains(&size.height) {
     return None;
   }
   Some((origin.x, origin.y, size.width, size.height))
@@ -748,16 +750,29 @@ fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String>
   #[cfg(not(target_os = "windows"))]
   let tray = app.tray_by_id("calendar-tray").unwrap();
   let Some(pattern) = pattern else {
-    #[cfg(not(target_os = "windows"))]
+    // tray-icon 0.21 在 macOS 上忽略 None，必须显式清空旧标题。
+    #[cfg(target_os = "macos")]
+    tray.set_title(Some("")).map_err(|error| error.to_string())?;
+    #[cfg(target_os = "linux")]
     tray.set_title(None::<&str>).map_err(|error| error.to_string())?;
     return Ok(());
   };
   let items = chrono::format::StrftimeItems::new(pattern).parse_to_owned()
     .map_err(|error| error.to_string())?;
+  #[cfg(target_os = "macos")]
+  let initial = {
+    let text = Local::now().format_with_items(items.iter()).to_string();
+    tray.set_title(Some(&text)).map_err(|error| error.to_string())?;
+    // 纯日号、月日和星期由跨日通知更新，无需每秒计时。
+    if !pattern.contains('%') { return Ok(()); }
+    text
+  };
+  #[cfg(not(target_os = "macos"))]
+  let initial = String::new();
   #[cfg(target_os = "windows")]
   let app = app.clone();
   *task = Some(tauri::async_runtime::spawn(async move {
-    let mut last = String::new();
+    let mut last = initial;
     loop {
       let now = Local::now();
       let next = now.format_with_items(items.iter()).to_string();
@@ -1007,6 +1022,18 @@ fn needs_today_refresh(date: &str, updated_at: i64, today: NaiveDate) -> bool {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[cfg(target_os = "macos")]
+  #[test]
+  fn accepts_wide_retina_menu_bar_titles() {
+    let rect = Rect {
+      position: tauri::PhysicalPosition::new(1200, 0).into(),
+      size: tauri::PhysicalSize::new(468, 48).into(),
+    };
+    let anchor = tray_anchor_from_rect(&rect).unwrap();
+    assert_eq!(tray_position::near_tray(anchor, (840.0, 1080.0),
+      (0.0, 48.0, 2880.0, 1752.0), 12.0), (1014, 60));
+  }
 
   #[test]
   fn reuses_today_almanac_after_midnight_refresh() {

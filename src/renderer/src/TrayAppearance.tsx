@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi } from './api/desktop'
 import { parseDate } from './calendar'
 import type { CalendarPreferences, TrayStyle } from './preferences'
-import { defaultClockFormat, formatTrayDate, isDarkColor, trayClockPreview, trayPreview } from './trayDate'
+import { defaultClockFormat, formatTrayDate, isDarkColor, trayClockPreview, trayPresetText, trayPreview } from './trayDate'
 import { useTrayForeground } from './usePreferences'
 import './tray-appearance.css'
 
@@ -14,10 +14,17 @@ const styles = [
 ] as const
 
 const windows = navigator.userAgent.includes('Windows')
+const mac = navigator.userAgent.includes('Macintosh')
+const menuBarFormats = [
+  ['HH:mm', '时分'],
+  ['YYYY-MM-DD', '年月日'],
+  ['M月D日 ddd HH:mm', '含星期'],
+  [defaultClockFormat, '精确到秒'],
+] as const
 const clockHint = windows
   ? '所有文字横排一行，内容越长，字号越小。'
-  : navigator.userAgent.includes('Macintosh')
-    ? '在菜单栏直接显示日期和时间文字。'
+  : mac
+    ? '菜单栏文字单行显示，自动适配系统外观。'
     : '能否显示取决于桌面面板。'
 
 export function TrayAppearance({ style, format, clock, clockFormat, background, foreground, onChange }: {
@@ -32,13 +39,15 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
   const [today, setToday] = useState(() => new Date())
   useEffect(() => desktopApi.onClockChanged(({ dateKey }) => setToday(parseDate(dateKey))), [])
   const ink = useTrayForeground(background, foreground)
-  const options = useMemo(() => styles.map(([id, label]) => ({
-    id, label, src: windows ? trayPreview(id, today, background, ink) : trayPreview(id, today),
-  })), [today, background, ink])
+  const options = useMemo(() => styles.map(([id, label]) => {
+    if (mac && id !== 'original') return { id, label, text: trayPresetText(id, today) }
+    return { id, label, src: windows ? trayPreview(id, today, background, ink) : trayPreview(id, today) }
+  }), [today, background, ink])
   const selected = options.find(item => item.id === style)!
   const [now, setNow] = useState(() => new Date())
   const preview = useRef<HTMLDivElement>(null)
-  const clockText = formatTrayDate(clockFormat.trim() || defaultClockFormat, now)
+  const activeFormat = clockFormat.trim() || defaultClockFormat
+  const clockText = formatTrayDate(activeFormat, now)
   const followIcon = windows && clock && !format.trim()
 
   useEffect(() => {
@@ -71,15 +80,17 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
             <circle cx="10" cy="10" r="8" />
             <path d="M10 5v5l3 2" strokeLinecap="round" />
           </svg>
+        ) : selected.text ? (
+          <span className="tray-menu-text">{selected.text}</span>
         ) : (
           <img src={selected.src} width="20" height="20" alt="" className={style === 'original' ? undefined : 'tray-text-icon'} />
         )}
-        <strong>托盘图标</strong>
+        <strong>{mac ? '菜单栏显示' : '托盘图标'}</strong>
         {clock ? '自定义格式' : selected.label}
         <span className="select-caret" aria-hidden="true" />
       </summary>
-      <div className="tray-styles" role="group" aria-label="图标样式">
-        {options.map(({ id, label, src }) => (
+      <div className="tray-styles" role="group" aria-label={mac ? '菜单栏样式' : '图标样式'}>
+        {options.map(({ id, label, src, text }) => (
           <button
             type="button"
             key={id}
@@ -87,7 +98,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
             aria-pressed={!clock && style === id}
             onClick={() => onChange({ trayStyle: id, trayClock: false })}
           >
-            <img src={src} width="24" height="24" alt="" />
+            {text ? <span className="tray-menu-text">{text}</span> : <img src={src} width="24" height="24" alt="" />}
             {label}
           </button>
         ))}
@@ -117,12 +128,28 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
         </button>
       </div>
       <div ref={preview}>
+        {mac && (
+          <div className="tray-clock-formats" role="group" aria-label="菜单栏常用格式">
+            {menuBarFormats.map(([pattern, label]) => (
+              <button
+                type="button"
+                key={pattern}
+                data-clock-format={pattern}
+                title={pattern}
+                aria-pressed={clock && pattern === activeFormat}
+                onClick={() => onChange({ trayClock: true, trayClockFormat: pattern })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {clock && (
           <>
             <input
               id="tray-clock-format"
               className="settings-input"
-              aria-label="自定义图标格式"
+              aria-label={mac ? '自定义菜单栏格式' : '自定义图标格式'}
               aria-describedby="tray-time-hint tray-date-hint"
               value={clockFormat}
               onChange={event => onChange({ trayClockFormat: event.target.value })}
@@ -164,7 +191,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, background, 
           trayBackground: '', trayForeground: '',
         })}
       >
-        恢复托盘默认设置
+        {mac ? '恢复菜单栏默认设置' : '恢复托盘默认设置'}
       </button>
     </details>
   )
@@ -211,7 +238,7 @@ function ClockPreview({ text, background, foreground }: { text: string; backgrou
           <img src={icon} width="48" height="48" alt="图标放大三倍" />
         </>
       )}
-      <span>{text}</span>
+      <span className={mac ? 'tray-menu-text' : undefined}>{text}</span>
     </output>
   )
 }

@@ -75,6 +75,10 @@ export function trayClockPreview(text: string, background: string, foreground: s
   return ctx.canvas.toDataURL()
 }
 
+export function trayPresetText(style: Exclude<TrayStyle, 'original'>, date: Date): string {
+  return formatTrayDate({ day: 'D', monthDay: 'M/D', weekday: 'ddd' }[style], date)
+}
+
 export function trayPreview(style: TrayStyle, date: Date, background?: string, foreground = '#15161a'): string {
   const day = String(date.getDate())
   if (style === 'original') {
