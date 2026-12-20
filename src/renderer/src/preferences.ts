@@ -10,6 +10,8 @@ export interface CalendarPreferences {
   trayFormat: string
   trayClock: boolean
   trayClockFormat: string
+  trayBackground: string
+  trayForeground: string
 }
 
 export const preferencesKey = 'calendar.appearance.v1'
@@ -21,6 +23,12 @@ export const defaultPreferences: CalendarPreferences = {
   trayFormat: '',
   trayClock: false,
   trayClockFormat: '',
+  trayBackground: '',
+  trayForeground: '',
+}
+
+function parseTrayColor(value: unknown): string {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : ''
 }
 
 export function parsePreferences(raw: string | null): CalendarPreferences {
@@ -40,6 +48,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
       trayFormat: typeof trayFormat === 'string' && trayFormat.length <= 32 ? trayFormat : '',
       trayClock: record.trayClock === true,
       trayClockFormat: typeof trayClockFormat === 'string' && trayClockFormat.length <= 48 ? trayClockFormat : '',
+      trayBackground: parseTrayColor(record.trayBackground),
+      trayForeground: parseTrayColor(record.trayForeground),
     }
   } catch {
     return { ...defaultPreferences }

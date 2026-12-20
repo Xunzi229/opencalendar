@@ -407,6 +407,8 @@ export function SettingsApp(): React.ReactElement {
               format={preferences.trayFormat}
               clock={preferences.trayClock}
               clockFormat={preferences.trayClockFormat}
+              background={preferences.trayBackground}
+              foreground={preferences.trayForeground}
               onChange={updatePreference}
             />
             <p className="settings-footnote" role="status">

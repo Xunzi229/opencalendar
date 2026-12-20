@@ -37,56 +37,53 @@ export function trayClockPattern(format: string, date: Date): string {
     .replaceAll('%', '%%').replace(tokens, token => parts[token])
 }
 
-function trayCanvas() {
+export function isDarkColor(hex: string): boolean {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  })
+  // 白字与 #15161a 在相对亮度约 0.196 的底色上对比度相同。
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.196
+}
+
+function trayCanvas(background = '#fff') {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d')!
-  ctx.beginPath()
-  ctx.roundRect(0, 0, 64, 64, 11)
-  ctx.clip()
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, 64, 64)
+  if (background) {
+    ctx.beginPath()
+    ctx.roundRect(0, 0, 64, 64, 11)
+    ctx.clip()
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, 64, 64)
+  }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.fillStyle = '#15161a'
   return ctx
 }
 
-export function trayClockLines(text: string): string[] {
-  const limit = Math.max(5, Math.ceil(Math.sqrt(text.length * 1.5)))
-  // 分行时优先保留连续的年月日数字和分隔符，超长的单行由画布缩放。
-  return text.trim().split(/\s+/).flatMap(part => {
-    const rows: string[] = []
-    const pieces = part.match(/\d{1,4}[-./:]?|./gu) ?? []
-    for (const piece of pieces) {
-      const last = rows.length - 1
-      if (last < 0 || rows[last].length + piece.length > limit) rows.push(piece)
-      else rows[last] += piece
-    }
-    return rows
-  })
-}
-
-export function trayClockPreview(text: string): string {
-  const ctx = trayCanvas()
-  const rows = trayClockLines(text)
-  const height = 64 / rows.length
-  if (rows.length > 1) {
-    ctx.fillStyle = '#ce2441'
-    ctx.fillRect(0, 0, 64, height)
-  }
-  rows.forEach((line, index) => {
-    ctx.font = `bold ${Math.min(52, height * 0.95, 144 / line.length)}px Arial, "Microsoft YaHei", sans-serif`
-    ctx.fillStyle = index === 0 && rows.length > 1 ? '#fff' : '#15161a'
-    ctx.fillText(line, 32, (index + 0.54) * height, 59)
-  })
+export function trayClockPreview(text: string, background: string, foreground: string): string {
+  const ctx = trayCanvas(background)
+  ctx.font = 'bold 56px Arial, "Microsoft YaHei", sans-serif'
+  ctx.fillStyle = foreground
+  const metrics = ctx.measureText(text)
+  // 长日期优先压缩宽度，避免在 16px 托盘里等比缩放成一条细线。
+  ctx.translate(32, 32)
+  ctx.scale(1, Math.min(1, Math.max(0.32, 2 * 62 / metrics.width)))
+  ctx.fillText(text, 0, (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2, 62)
   return ctx.canvas.toDataURL()
 }
 
-export function trayPreview(style: TrayStyle, date: Date): string {
+export function trayPreview(style: TrayStyle, date: Date, background?: string, foreground = '#15161a'): string {
   const day = String(date.getDate())
   if (style === 'original') {
     return new URL(`../../../src-tauri/icons/dates/${day}.png`, import.meta.url).href
+  }
+  if (background !== undefined) {
+    const text = style === 'monthDay' ? formatTrayDate('M/D', date)
+      : style === 'weekday' ? weekdays[date.getDay()] : day
+    return trayClockPreview(text, background, foreground)
   }
 
   const ctx = trayCanvas()

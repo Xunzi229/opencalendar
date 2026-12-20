@@ -26,6 +26,8 @@ const defaults = {
   trayFormat: '',
   trayClock: false,
   trayClockFormat: '',
+  trayBackground: '',
+  trayForeground: '',
 }
 
 test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
@@ -81,6 +83,13 @@ test('托盘时钟开关只接受布尔值，格式最长 48 个字符', () => {
   assert.deepEqual(parsePreferences('{"trayClockFormat":42}'), defaults)
 })
 
+test('托盘默认透明底和自动字色，无效颜色独立恢复默认值', () => {
+  assert.deepEqual(parsePreferences('{"trayBackground":"#fff","trayForeground":"#FF00ab"}'),
+    { ...defaults, trayForeground: '#FF00ab' })
+  assert.deepEqual(parsePreferences('{"trayBackground":"#12284a","trayForeground":42}'),
+    { ...defaults, trayBackground: '#12284a' })
+})
+
 test('单项设置保留其他选项，保存成功才广播更新', () => {
   const originalWindow = globalThis.window
   const entries = new Map([
@@ -100,6 +109,8 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
       trayFormat: 'M月D日 ddd',
       trayClock: true,
       trayClockFormat: 'HH:mm:ss',
+      trayBackground: '#143057',
+      trayForeground: '#ffffff',
     }
     savePreferences(tray)
     assert.deepEqual(readPreferences(), { ...defaults, ...tray, showLunar: false })

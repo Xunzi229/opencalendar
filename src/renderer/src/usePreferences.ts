@@ -1,5 +1,18 @@
 import { useEffect, useState } from 'react'
 import { preferencesKey, readPreferences } from './preferences'
+import { isDarkColor } from './trayDate'
+
+export function useTrayForeground(background: string, foreground: string) {
+  const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const theme = window.matchMedia('(prefers-color-scheme: dark)')
+    const refresh = () => setDark(theme.matches)
+    theme.addEventListener('change', refresh)
+    return () => theme.removeEventListener('change', refresh)
+  }, [])
+  const darkSurface = background ? isDarkColor(background) : dark
+  return foreground || (darkSurface ? '#ffffff' : '#15161a')
+}
 
 export function usePreferences() {
   const [preferences, setPreferences] = useState(readPreferences)

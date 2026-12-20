@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi } from './api/desktop'
 import { parseDate } from './calendar'
 import type { CalendarPreferences, TrayStyle } from './preferences'
-import { defaultClockFormat, formatTrayDate, trayClockPreview, trayPreview } from './trayDate'
+import { defaultClockFormat, formatTrayDate, isDarkColor, trayClockPreview, trayPreview } from './trayDate'
+import { useTrayForeground } from './usePreferences'
 import './tray-appearance.css'
 
 const styles = [
@@ -14,23 +15,26 @@ const styles = [
 
 const windows = navigator.userAgent.includes('Windows')
 const clockHint = windows
-  ? '完整内容会缩小排进同一个图标，短格式更清晰。'
+  ? '所有文字横排一行，内容越长，字号越小。'
   : navigator.userAgent.includes('Macintosh')
     ? '在菜单栏直接显示日期和时间文字。'
     : '能否显示取决于桌面面板。'
 
-export function TrayAppearance({ style, format, clock, clockFormat, onChange }: {
+export function TrayAppearance({ style, format, clock, clockFormat, background, foreground, onChange }: {
   style: TrayStyle
   format: string
   clock: boolean
   clockFormat: string
+  background: string
+  foreground: string
   onChange: (patch: Partial<CalendarPreferences>) => void
 }) {
   const [today, setToday] = useState(() => new Date())
   useEffect(() => desktopApi.onClockChanged(({ dateKey }) => setToday(parseDate(dateKey))), [])
+  const ink = useTrayForeground(background, foreground)
   const options = useMemo(() => styles.map(([id, label]) => ({
-    id, label, src: trayPreview(id, today),
-  })), [today])
+    id, label, src: windows ? trayPreview(id, today, background, ink) : trayPreview(id, today),
+  })), [today, background, ink])
   const selected = options.find(item => item.id === style)!
   const [now, setNow] = useState(() => new Date())
   const preview = useRef<HTMLDivElement>(null)
@@ -56,6 +60,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
   return (
     <details
       className="settings-group tray-appearance"
+      data-ink={windows && !background && foreground ? (isDarkColor(ink) ? 'dark' : 'light') : undefined}
       onToggle={({ currentTarget }) => {
         if (currentTarget.open) currentTarget.scrollIntoView({ block: 'start' })
       }}
@@ -67,7 +72,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
             <path d="M10 5v5l3 2" strokeLinecap="round" />
           </svg>
         ) : (
-          <img src={selected.src} width="20" height="20" alt="" />
+          <img src={selected.src} width="20" height="20" alt="" className={style === 'original' ? undefined : 'tray-text-icon'} />
         )}
         <strong>托盘图标</strong>
         {clock ? '自定义格式' : selected.label}
@@ -87,6 +92,12 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
           </button>
         ))}
       </div>
+      {windows && (clock || style !== 'original') && (
+        <div className="tray-colors">
+          <TrayColor name="background" value={background} onChange={color => onChange({ trayBackground: color })} />
+          <TrayColor name="foreground" value={foreground} onChange={color => onChange({ trayForeground: color })} />
+        </div>
+      )}
       <div className="settings-toggle-row tray-clock-row">
         <div>
           <strong id="tray-clock-label">自定义格式</strong>
@@ -119,7 +130,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
               placeholder={defaultClockFormat}
               spellCheck={false}
             />
-            <ClockPreview text={clockText} />
+            <ClockPreview text={clockText} background={background} foreground={ink} />
             <p className="settings-hint" id="tray-time-hint">
               试试 MM-DD 或 HH:mm:ss。时 HH / H　分 mm / m　秒 ss / s
             </p>
@@ -150,6 +161,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
         className="settings-text-button tray-reset"
         onClick={() => onChange({
           trayStyle: 'original', trayFormat: '', trayClock: false, trayClockFormat: '',
+          trayBackground: '', trayForeground: '',
         })}
       >
         恢复托盘默认设置
@@ -158,8 +170,35 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
   )
 }
 
-function ClockPreview({ text }: { text: string }) {
-  const icon = useMemo(() => windows ? trayClockPreview(text) : '', [text])
+function TrayColor({ name, value, onChange }: {
+  name: 'background' | 'foreground'
+  value: string
+  onChange: (color: string) => void
+}) {
+  const background = name === 'background'
+  const label = background ? '背景' : '文字'
+  return (
+    <div role="group" aria-label={label + '颜色'}>
+      {label}
+      <button type="button" data-tray-default={name} aria-pressed={!value} onClick={() => onChange('')}>
+        {background ? '透明' : '自动'}
+      </button>
+      <label data-active={!!value}>
+        <input
+          type="color"
+          id={`tray-${name}`}
+          aria-label={`自定义${label}颜色`}
+          value={value || (background ? '#2463ca' : '#15161a')}
+          onChange={event => onChange(event.target.value)}
+        />
+        选色
+      </label>
+    </div>
+  )
+}
+
+function ClockPreview({ text, background, foreground }: { text: string; background: string; foreground: string }) {
+  const icon = useMemo(() => windows ? trayClockPreview(text, background, foreground) : '', [text, background, foreground])
   return (
     <output className="tray-clock-preview" htmlFor="tray-clock-format" aria-live="off">
       {icon && (

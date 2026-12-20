@@ -9,7 +9,7 @@ import React, {
 import { desktopApi, isTauriRuntime } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
-import { usePreferences } from './usePreferences'
+import { usePreferences, useTrayForeground } from './usePreferences'
 import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
@@ -77,7 +77,8 @@ export function CalendarApp(): React.ReactElement {
   const [almanacRecord, setAlmanacRecord] = useState<AlmanacRecord | null>(null)
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
-  const { trayStyle, trayFormat, trayClock, trayClockFormat } = preferences
+  const { trayStyle, trayFormat, trayClock, trayClockFormat, trayBackground, trayForeground } = preferences
+  const ink = useTrayForeground(trayBackground, trayForeground)
   const customTray = useRef(false)
   useEffect(() => {
     if (!isTauriRuntime()) return
@@ -90,18 +91,20 @@ export function CalendarApp(): React.ReactElement {
     const failed = () => {
       setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
     }
-    if (trayClock && navigator.userAgent.includes('Windows')) {
+    const windows = navigator.userAgent.includes('Windows')
+    if (trayClock && windows) {
+      const render = (text: string) => trayClockPreview(text, trayBackground, ink)
       const tooltip = (text: string) => trayFormat.trim() ? formatTrayDate(trayFormat, new Date()) : text
       const unsubscribe = desktopApi.onTrayClock(text => {
-        void desktopApi.setTrayImage(trayClockPreview(text), tooltip(text)).catch(failed)
+        void desktopApi.setTrayImage(render(text), tooltip(text)).catch(failed)
       })
       const text = formatTrayDate(trayClockFormat.trim() || defaultClockFormat, new Date())
-      void desktopApi.setTrayAppearance(trayClockPreview(text), tooltip(text), clock).catch(failed)
+      void desktopApi.setTrayAppearance(render(text), tooltip(text), clock).catch(failed)
       return unsubscribe
     }
-    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date)
+    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date, windows ? trayBackground : undefined, ink)
     void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(failed)
-  }, [todayKey, trayStyle, trayFormat, trayClock, trayClockFormat])
+  }, [todayKey, trayStyle, trayFormat, trayClock, trayClockFormat, trayBackground, ink])
 
   const closeMenus = useCallback((): void => {
     setMenu(null)

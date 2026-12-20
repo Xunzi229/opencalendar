@@ -13,17 +13,15 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 })
-const { formatTrayDate, trayClockPattern, trayClockLines } = await import(
+const { formatTrayDate, trayClockPattern, isDarkColor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 )
 
-test('自定义图标一次保留完整日期时间和分隔符', () => {
-  assert.deepEqual(trayClockLines('20'), ['20'])
-  assert.deepEqual(trayClockLines('2026-12-20'), ['2026-', '12-20'])
-  assert.deepEqual(trayClockLines('20261220123456'), ['2026', '1220', '1234', '56'])
-  for (const text of ['2026-12-20 12:34:56', '2026年12月20日 星期日 23:59:59', '12:00:01']) {
-    assert.equal(trayClockLines(text).join(''), text.replaceAll(' ', ''))
-  }
+test('自动字色能区分深色、浅色和不同亮度的彩色背景', () => {
+  assert.equal(isDarkColor('#15161a'), true)
+  assert.equal(isDarkColor('#FFFFFF'), false)
+  assert.equal(isDarkColor('#0000ff'), true)
+  assert.equal(isDarkColor('#00ff00'), false)
 })
 
 test('悬停格式未填写或只含空格时保留原始日期提示', () => {

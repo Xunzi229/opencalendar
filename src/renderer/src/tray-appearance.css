@@ -54,6 +54,42 @@
   border-color: currentColor;
   background: var(--calendar-blue-soft);
 }
+.tray-colors, .tray-colors > div, .tray-colors label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.tray-colors {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.tray-colors button, .tray-colors label {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--calendar-muted-surface);
+  cursor: pointer;
+}
+.tray-colors button[aria-pressed='true'], .tray-colors label[data-active='true'] {
+  background: var(--calendar-blue-soft);
+  color: var(--calendar-blue);
+}
+.tray-colors input {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tray-colors input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.tray-colors input::-webkit-color-swatch {
+  border: 1px solid var(--calendar-border);
+  border-radius: 50%;
+}
 .tray-clock-row, .tray-hover-label {
   border-top: 1px solid var(--calendar-border);
   padding-top: 9px;
@@ -80,8 +116,15 @@
 }
 .tray-clock-preview img {
   flex: none;
-  box-shadow: var(--glass-shadow);
-  border-radius: 18%;
+}
+@media (prefers-color-scheme: light) {
+  .tray-appearance[data-ink='light'] { --tray-preview-surface: #252931; }
+}
+@media (prefers-color-scheme: dark) {
+  .tray-appearance[data-ink='dark'] { --tray-preview-surface: #eef2f8; }
+}
+.tray-text-icon, .tray-styles button:not([data-tray-style='original']) img, .tray-clock-preview img {
+  background: var(--tray-preview-surface, transparent);
 }
 .tray-reset {
   display: block;
