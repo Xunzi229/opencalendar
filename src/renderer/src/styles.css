@@ -103,9 +103,14 @@ svg {
 [data-runtime='desktop'] {
   background: transparent;
 }
-/* Windows 原生 Acrylic 会填满透明圆角，改用窗口内的渐变并减少背景透字。 */
+/* Windows 原生 Acrylic 会填满透明圆角，渐变底层用实色隔开桌面文字。 */
 [data-runtime='desktop'][data-platform='windows'] {
-  --window-tint: var(--calendar-surface);
+  --window-tint: #eef2f8;
+}
+@media (prefers-color-scheme: dark) {
+  [data-runtime='desktop'][data-platform='windows'] {
+    --window-tint: #1c202a;
+  }
 }
 [data-runtime='desktop'] .app-shell {
   /* 让 ResizeObserver 仍能测到超出屏幕工作区的日历完整高度。 */
