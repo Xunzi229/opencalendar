@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { buildMonthDays, buildHolidayMap, classNames, text, weekDaysFor } from './calendar'
-import { SettingsIcon } from './SettingsIcon'
+import { SettingsIcon, type SettingsIconName } from './SettingsIcon'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
@@ -12,10 +12,10 @@ import { TrayAppearance } from './TrayAppearance'
 import { version } from '../../../package.json'
 
 type SettingsPage = 'appearance' | 'subscriptions' | 'almanac' | 'startup' | 'about'
-const settingsPages: { id: SettingsPage; label: string; icon: string }[] = [
+const settingsPages: { id: SettingsPage; label: string; icon: SettingsIconName }[] = [
   { id: 'appearance', label: '个性化', icon: 'appearance' },
   { id: 'subscriptions', label: '节日订阅', icon: 'subscriptions' },
-  { id: 'almanac', label: '黄历服务', icon: 'calendar' },
+  { id: 'almanac', label: '黄历服务', icon: 'almanac' },
   { id: 'startup', label: '启动项', icon: 'power' },
   { id: 'about', label: '关于', icon: 'info' },
 ]
@@ -446,7 +446,7 @@ export function SettingsApp(): React.ReactElement {
             <div className="settings-usage">
               <h2>从托盘打开日历</h2>
               <div className="settings-group">
-                <div><SettingsIcon name="calendar" />点击日期图标<span>显示或隐藏月历</span></div>
+                <div><SettingsIcon name="tray" />点击日期图标<span>显示或隐藏月历</span></div>
                 <div><SettingsIcon name="menu" />右键点击图标<span>打开托盘菜单</span></div>
               </div>
             </div>
@@ -457,7 +457,7 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'almanac'}
           >
             <div className="settings-intro">
-              <SettingsIcon name="calendar" />
+              <SettingsIcon name="almanac" />
               <div>
                 <h2>每日黄历</h2>
                 <p>在日期详情中查看宜忌、干支和生肖。</p>
@@ -563,12 +563,12 @@ export function SettingsApp(): React.ReactElement {
               onToggle={() => updatePreference({ autoCheckUpdates: !preferences.autoCheckUpdates })}
             />
             <div className="settings-feature-grid settings-group">
-              {[
-                ['calendar', '农历月历', '公历与农历，一眼可见'],
+              {([
+                ['lunar', '农历月历', '公历与农历，一眼可见'],
                 ['subscriptions', '节日订阅', '按地区或日历链接添加'],
-                ['appearance', '黄历宜忌', '按需连接黄历服务'],
-                ['power', '托盘常驻', '需要时，随手打开'],
-              ].map(([icon, title, description]) => (
+                ['almanac', '黄历宜忌', '按需连接黄历服务'],
+                ['tray', '托盘常驻', '需要时，随手打开'],
+              ] as const).map(([icon, title, description]) => (
                 <div className="settings-feature" key={title}>
                   <SettingsIcon name={icon} />
                   <strong>{title}</strong>

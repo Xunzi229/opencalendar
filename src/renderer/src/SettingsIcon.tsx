@@ -1,58 +1,66 @@
 import type { ReactElement } from 'react'
 import './settings-icons.css'
 
-const calendarFrame = (
-  <>
-    <rect x="3" y="4.5" width="18" height="16.5" rx="4" />
-    <path d="M7.5 2.5v4m9-4v4M3 10h18" />
-  </>
-)
-
-const symbols: Record<string, ReactElement> = {
+const symbols = {
   appearance: (
     <>
-      <path fill="#ffffff24" d="M12 2.5a9.5 9.5 0 1 0 0 19c2 0 2.8-1.7 1.8-3.3a2.2 2.2 0 0 1 2-3.4H18c2.2 0 3.5-1.5 3.5-3.6C21.5 6.3 17.1 2.5 12 2.5Z" />
-      <path strokeWidth="3" d="M7 13h.01M8.5 8.5h.01M13 7h.01M17 10h.01" />
+      <path d="M2.5 6h3m5 0h7m-15 8h7m5 0h3" />
+      <circle cx="8" cy="6" r="2.5" />
+      <circle cx="12" cy="14" r="2.5" />
     </>
   ),
   subscriptions: (
     <>
-      {calendarFrame}
-      <path d="M12 13v5m-2.5-2.5h5" />
+      <rect x="2.5" y="4" width="15" height="13.5" rx="3" />
+      <path d="M6.5 2v4m7-4v4m-11 2h15M10 10.5V15m-2.25-2.25h4.5" />
     </>
   ),
-  calendar: (
+  almanac: (
     <>
-      {calendarFrame}
-      <path d="M7.5 14h.01M12 14h.01M16.5 14h.01M7.5 17.5h.01M12 17.5h.01" />
+      <circle cx="10" cy="10" r="3.75" />
+      <path d="M10 1.75v1.5M10 16.75v1.5M1.75 10h1.5M16.75 10h1.5M4.2 4.2l1.1 1.1m9.4 9.4 1.1 1.1m0-11.6-1.1 1.1m-9.4 9.4-1.1 1.1" />
     </>
   ),
-  power: <path strokeWidth="2.6" d="M12 2.5v9M6.5 5.5a9 9 0 1 0 11 0" />,
+  lunar: (
+    <>
+      <path d="M8 2.5A7.65 7.65 0 1 0 17.5 12 7.25 7.25 0 0 1 8 2.5Z" />
+      <path d="M14.5 2.75v4.5M12.25 5h4.5" />
+    </>
+  ),
+  tray: (
+    <>
+      <rect x="2" y="3.5" width="16" height="13" rx="2.75" />
+      <path d="M2 8.5h16M12 6h.01M15 6h.01" />
+    </>
+  ),
+  power: <path d="M10 2v7.5M5.5 5a7 7 0 1 0 9 0" />,
   info: (
     <>
-      <circle cx="12" cy="12" r="9.5" fill="#ffffff24" />
-      <path d="M10.5 11.5H12V17m-1.5 0h3" />
-      <circle cx="12" cy="7.5" r="1.45" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="10" r="7.75" />
+      <path d="M10 9.5V14" />
+      <circle cx="10" cy="6.25" r="1" fill="currentColor" stroke="none" />
     </>
   ),
-  menu: <path strokeWidth="2.6" d="M4 6h16M4 12h16M4 18h16" />,
+  menu: <path d="M3 5h14M3 10h14M3 15h14" />,
 }
 
-export function SettingsIcon({ name }: { name: string }): ReactElement {
+export type SettingsIconName = keyof typeof symbols
+
+export function SettingsIcon({ name }: { name: SettingsIconName }): ReactElement {
   return (
     <svg
-      className={`settings-icon icon-${name}`}
+      className="settings-icon"
       width="24"
       height="24"
-      viewBox="0 0 24 24"
+      viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.25"
+      strokeWidth="1.55"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <g>{symbols[name]}</g>
+      {symbols[name]}
     </svg>
   )
 }
