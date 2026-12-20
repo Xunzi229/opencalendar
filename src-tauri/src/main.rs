@@ -383,7 +383,7 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
 
   tray_builder
     .on_menu_event(move |app, event| match event.id.as_ref() {
-      "show" => show_main_window(app),
+      "show" => show_main_window(app, None),
       "hide" => hide_main_window(app),
       "settings" => {
         let _ = open_settings_window(app, false);
@@ -412,8 +412,12 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   Ok(())
 }
 
-fn show_main_window(app: &AppHandle) {
+fn show_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
   if let Some(window) = app.get_webview_window("main") {
+    // 从菜单重开时重新查询图标位置，避免沿用上次点击的坐标。
+    if let Ok(mut slot) = app.state::<Arc<AppState>>().tray_anchor.lock() {
+      *slot = anchor;
+    }
     if let Ok(mut last_shown_at) = app.state::<Arc<AppState>>().last_main_window_shown_at.lock() {
       *last_shown_at = Some(Instant::now());
     }
@@ -496,12 +500,6 @@ fn build_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<
 }
 
 fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
-  if let Some(anchor) = anchor {
-    if let Ok(mut slot) = app.state::<Arc<AppState>>().tray_anchor.lock() {
-      *slot = Some(anchor);
-    }
-  }
-
   if let Some(window) = app.get_webview_window("main") {
     match window.is_visible() {
       Ok(true) => {
@@ -521,7 +519,7 @@ fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
           return;
         }
 
-        show_main_window(app);
+        show_main_window(app, anchor);
       }
     }
   }
@@ -677,8 +675,8 @@ fn clear_webview_background(view: &objc2_app_kit::NSView) {
 
 fn position_main_window(window: &WebviewWindow) -> tauri::Result<()> {
   let requested = *window.state::<Arc<AppState>>().calendar_size.lock().unwrap();
-  #[cfg(target_os = "macos")]
-  if position_window_below_tray(window, requested)? {
+  #[cfg(any(target_os = "macos", target_os = "windows"))]
+  if position_window_near_tray(window, requested)? {
     return Ok(());
   }
   // 窗口已经显示时，读不到图标位置就保持原位。落到右下角会把一次正常弹出甩到屏幕边上。
@@ -739,8 +737,8 @@ fn tray_anchor_from_rect(rect: &Rect) -> Option<(f64, f64, f64, f64)> {
   Some((origin.x, origin.y, size.width, size.height))
 }
 
-#[cfg(target_os = "macos")]
-fn position_window_below_tray(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<bool> {
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn position_window_near_tray(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<bool> {
   let Some((origin_x, origin_y, tray_width, tray_height)) = tray_anchor(window) else {
     return Ok(false);
   };
@@ -748,22 +746,22 @@ fn position_window_below_tray(window: &WebviewWindow, requested: (f64, f64)) -> 
   let Some(monitor) = monitor_containing(window, origin_x + tray_width / 2.0, origin_y + tray_height / 2.0) else {
     return Ok(false);
   };
-  let (width, height) = fit_window(window, &monitor, requested, 6.0)?;
+  let gap = if cfg!(target_os = "windows") { CALENDAR_TASKBAR_GAP } else { 6.0 };
+  let (width, height) = fit_window(window, &monitor, requested, gap)?;
+  let scale = monitor.scale_factor();
   let area = monitor.work_area();
-  let (x, y) = tray_position::below_tray(
+  let (x, y) = tray_position::near_tray(
     (origin_x, origin_y, tray_width, tray_height),
-    (width * monitor.scale_factor(), height * monitor.scale_factor()),
+    (width * scale, height * scale),
     (area.position.x as f64, area.position.y as f64, area.size.width as f64, area.size.height as f64),
-    6.0 * monitor.scale_factor(),
+    gap * scale,
   );
-  // 窗口首次显示前 scale_factor 是 1，按物理坐标设置会被换算错。用显示器缩放转成逻辑坐标。
-  let monitor_scale = monitor.scale_factor();
-  Ok(window
-    .set_position(Position::Logical(LogicalPosition::new(
-      x as f64 / monitor_scale,
-      y as f64 / monitor_scale,
-    )))
-    .is_ok())
+  #[cfg(target_os = "windows")]
+  let position = Position::Physical(tauri::PhysicalPosition::new(x, y));
+  // macOS 窗口首次显示前 scale_factor 是 1，用显示器缩放转成逻辑坐标。
+  #[cfg(target_os = "macos")]
+  let position = Position::Logical(LogicalPosition::new(x as f64 / scale, y as f64 / scale));
+  Ok(window.set_position(position).is_ok())
 }
 
 fn update_date_icon(app: &AppHandle) {
@@ -787,18 +785,7 @@ fn record_main_window_hidden_at(app: &AppHandle) {
 }
 
 fn position_window_bottom_right(window: &WebviewWindow, requested: (f64, f64)) -> tauri::Result<()> {
-  // Windows 从托盘所在屏幕弹出；工作区已扣除任务栏高度，无需再留一层任务栏边距。
-  #[cfg(target_os = "windows")]
-  let tray_monitor = if window.label() == "main" {
-    tray_anchor(window).and_then(|(x, y, width, height)| {
-      monitor_containing(window, x + width / 2.0, y + height / 2.0)
-    })
-  } else {
-    None
-  };
-  #[cfg(not(target_os = "windows"))]
-  let tray_monitor: Option<tauri::Monitor> = None;
-  let Some(monitor) = tray_monitor.or_else(|| window.primary_monitor().ok().flatten()) else {
+  let Some(monitor) = window.primary_monitor().ok().flatten() else {
     return window.set_size(LogicalSize::new(requested.0, requested.1));
   };
 

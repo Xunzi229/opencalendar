@@ -11,8 +11,8 @@ pub fn fit_size(
 }
 
 // All inputs are physical desktop pixels. Work areas can have negative origins.
-#[cfg(any(target_os = "macos", test))]
-pub fn below_tray(
+#[cfg(any(target_os = "macos", target_os = "windows", test))]
+pub fn near_tray(
   tray: (f64, f64, f64, f64),
   window: (f64, f64),
   work: (f64, f64, f64, f64),
@@ -23,8 +23,12 @@ pub fn below_tray(
   let right = (work.0 + work.2 - window.0 - gap).max(left);
   let bottom = (work.1 + work.3 - window.1 - gap).max(top);
   let x = (tray.0 + tray.2 / 2.0 - window.0 / 2.0).clamp(left, right);
-  let y = (tray.1 + tray.3 + gap).clamp(top, bottom);
-  (x.round() as i32, y.round() as i32)
+  let y = if tray.1 + tray.3 / 2.0 < work.1 + work.3 / 2.0 {
+    tray.1 + tray.3 + gap
+  } else {
+    tray.1 - window.1 - gap
+  };
+  (x.round() as i32, y.clamp(top, bottom).round() as i32)
 }
 
 // Inputs use the same coordinate space (logical pixels in the desktop caller).
@@ -41,7 +45,7 @@ pub fn bottom_right(
 
 #[cfg(test)]
 mod tests {
-  use super::{below_tray, bottom_right, fit_size};
+  use super::{bottom_right, fit_size, near_tray};
 
   #[test]
   fn leaves_normal_calendar_and_settings_sizes_unchanged() {
@@ -65,7 +69,7 @@ mod tests {
   fn keeps_both_margins_on_a_narrow_retina_display() {
     let (width, height) = fit_size((420.0, 700.0), (400.0, 600.0), 6.0);
     assert_eq!((width, height), (388.0, 588.0));
-    let position = below_tray((750.0, 0.0, 48.0, 48.0), (width * 2.0, height * 2.0),
+    let position = near_tray((750.0, 0.0, 48.0, 48.0), (width * 2.0, height * 2.0),
       (0.0, 48.0, 800.0, 1200.0), 12.0);
     assert_eq!(position, (12, 60));
   }
@@ -95,25 +99,47 @@ mod tests {
   fn centers_below_menu_bar_and_stays_anchored_after_resize() {
     let tray = (700.0, 0.0, 24.0, 24.0);
     let work = (0.0, 24.0, 1440.0, 876.0);
-    assert_eq!(below_tray(tray, (420.0, 540.0), work, 6.0), (502, 30));
-    assert_eq!(below_tray(tray, (420.0, 650.0), work, 6.0), (502, 30));
+    assert_eq!(near_tray(tray, (420.0, 540.0), work, 6.0), (502, 30));
+    assert_eq!(near_tray(tray, (420.0, 650.0), work, 6.0), (502, 30));
+  }
+
+  #[test]
+  fn centers_above_taskbar_and_stays_anchored_after_resize() {
+    let tray = (1496.0, 1048.0, 24.0, 24.0);
+    let work = (0.0, 0.0, 1920.0, 1040.0);
+    assert_eq!(near_tray(tray, (420.0, 540.0), work, 1.0), (1298, 499));
+    assert_eq!(near_tray(tray, (420.0, 650.0), work, 1.0), (1298, 389));
+  }
+
+  #[test]
+  fn centers_above_taskbar_on_scaled_monitor_with_negative_origin() {
+    let tray = (-720.0, -48.0, 36.0, 36.0);
+    let work = (-1920.0, -1080.0, 1920.0, 1020.0);
+    assert_eq!(near_tray(tray, (630.0, 810.0), work, 1.5), (-1017, -872));
+  }
+
+  #[test]
+  fn stays_above_tray_inside_work_area_near_right_edge() {
+    let tray = (1880.0, 990.0, 24.0, 24.0);
+    let work = (0.0, 0.0, 1920.0, 1040.0);
+    assert_eq!(near_tray(tray, (420.0, 540.0), work, 1.0), (1499, 449));
   }
 
   #[test]
   fn clamps_to_right_edge_on_retina_monitor() {
-    assert_eq!(below_tray((2800.0, 0.0, 48.0, 48.0), (840.0, 1080.0),
+    assert_eq!(near_tray((2800.0, 0.0, 48.0, 48.0), (840.0, 1080.0),
       (0.0, 48.0, 2880.0, 1752.0), 12.0), (2028, 60));
   }
 
   #[test]
   fn supports_secondary_monitor_with_negative_origin() {
-    assert_eq!(below_tray((-1900.0, -200.0, 24.0, 24.0), (420.0, 540.0),
+    assert_eq!(near_tray((-1900.0, -200.0, 24.0, 24.0), (420.0, 540.0),
       (-1920.0, -176.0, 1920.0, 1056.0), 6.0), (-1914, -170));
   }
 
   #[test]
   fn oversized_window_does_not_panic() {
-    assert_eq!(below_tray((100.0, 0.0, 24.0, 24.0), (420.0, 540.0),
+    assert_eq!(near_tray((100.0, 0.0, 24.0, 24.0), (420.0, 540.0),
       (0.0, 24.0, 320.0, 300.0), 6.0), (6, 30));
   }
 }

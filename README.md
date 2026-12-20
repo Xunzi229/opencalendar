@@ -101,6 +101,8 @@ Windows ARM64 提供 NSIS 安装程序，Windows x64 另提供 MSI；macOS 提�
 
 `src/renderer/public/calendar-icon.svg` 是新版 macOS 风格日历图标的矢量原稿（固定数字 17 是品牌图案，不表示当天日期）。编辑后执行 `npm run icons`，自动更新 Tauri 各平台图标，以及 `resources/icon.png` 和 `resources/icon.ico`。网页标识及 favicon 直接使用同一 SVG。
 
-托盘日期由 `scripts/generate-date-icons.mjs` 单独生成，采用大号深色数字、白底和窄红条，并输出 64px PNG，适配小尺寸托盘和高 DPI；应用标题栏保留带装饰的日期图标。Windows 日历弹窗与任务栏之间仅留 1 个逻辑像素，并优先显示在托盘所在屏幕。
+托盘日期由 `scripts/generate-date-icons.mjs` 单独生成，采用大号深色数字、白底和窄红条，并输出 64px PNG，适配小尺寸托盘和高 DPI；应用标题栏保留带装饰的日期图标。
+
+Windows 和 macOS 上，月历对准托盘图标中心，从底部任务栏向上弹出，从顶部菜单栏或任务栏向下弹出。切换月份或展开详情时保持对齐，靠近屏幕边缘时向内移动以显示完整窗口。Windows 与任务栏之间留 1 个逻辑像素。Linux 无法获取托盘图标位置，沿用工作区右下角定位。
 
 点击托盘图标打开日历时，播放约 200ms 的轻微滑入和淡入动画。Windows 和 Linux 从下向上进入，macOS 从菜单栏方向进入。开启系统“减少动态效果”时直接显示。
