@@ -112,14 +112,16 @@ svg {
     --window-tint: #1c202a;
   }
 }
+[data-runtime='desktop'] #root:has(> .app-shell) {
+  /* 整个滚动容器一起滑入，裁掉位移产生的溢出，避免临时滚动条挤窄月历。 */
+  overflow: clip;
+}
 [data-runtime='desktop'] .app-shell {
   /* 让 ResizeObserver 仍能测到超出屏幕工作区的日历完整高度。 */
   max-height: 100vh;
   overflow: hidden auto;
   border-radius: var(--window-corner-radius);
   scrollbar-width: thin;
-}
-[data-runtime='desktop'] .calendar-window {
   opacity: 0;
 }
 .calendar-window, .settings-window {
@@ -494,7 +496,9 @@ button.day-cell:hover {
   top: auto;
   bottom: calc(100% + 6px);
 }
-.calendar-tools .select-caret, .holiday-source[open] .select-caret {
+.month-title [aria-expanded='true'] .select-caret,
+.calendar-tools [aria-expanded='false'] .select-caret,
+.holiday-source[open] .select-caret {
   transform: translateY(2px) rotate(-45deg);
 }
 .holiday-source {
@@ -856,7 +860,6 @@ button.day-cell:hover {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px #19173533;
-  transition: transform 220ms cubic-bezier(.2, .8, .3, 1.2);
 }
 .settings-switch[aria-checked='true'] > span {
   transform: translateX(16px);
@@ -1098,16 +1101,29 @@ button.day-cell:hover {
   }
 }
 
+@keyframes panel-fade-in {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .settings-window button {
-    transition: background-color 150ms, box-shadow 150ms, transform 150ms, filter 150ms;
+  .picker-menu, .year-menu, .settings-page:not([hidden]) {
+    animation: panel-fade-in 120ms ease-out;
   }
-  .settings-window button:active:enabled {
+  .select-caret, .settings-switch > span {
+    transition: transform 140ms ease-out;
+  }
+  #settings-appearance {
+    scroll-behavior: smooth;
+  }
+  .settings-button, .settings-close-button {
+    transition: background-color 140ms ease, box-shadow 140ms ease, transform 100ms ease-out;
+  }
+  .settings-button:active:enabled, .settings-close-button:active:enabled {
     transform: scale(.96);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  button, .settings-switch > span {
+  button {
     transition: none;
   }
 }

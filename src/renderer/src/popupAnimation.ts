@@ -16,18 +16,17 @@ export function attachPopupAnimation(target: HTMLElement): () => void {
   }
 
   const reveal = (): void => {
-    if (!active) return
-    reset()
-    if (reducedMotion.matches || typeof target.animate !== 'function') {
-      target.style.opacity = '1'
-      return
-    }
+    // 托盘菜单可以重复发送显示事件，已显示的窗口无需从透明状态重播。
+    if (!active || target.style.opacity === '1') return
+    ++revision
+    target.style.opacity = '1'
+    if (reducedMotion.matches || typeof target.animate !== 'function') return
     animation = target.animate(
       [
         { opacity: 0, transform: `translateY(${offset}px)` },
         { opacity: 1, transform: 'translateY(0)' },
       ],
-      { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' },
+      { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
     )
   }
 
@@ -35,7 +34,6 @@ export function attachPopupAnimation(target: HTMLElement): () => void {
     if (reducedMotion.matches && animation) {
       animation.cancel()
       animation = null
-      target.style.opacity = '1'
     }
   }
   reducedMotion.addEventListener('change', onMotionChange)

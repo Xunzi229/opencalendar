@@ -58,6 +58,7 @@ export function CalendarApp(): React.ReactElement {
   const yearScrollAnchorRef = useRef<{ height: number; top: number } | null>(
     null,
   )
+  const calendarShellRef = useRef<HTMLElement | null>(null)
   const calendarWindowRef = useRef<HTMLElement | null>(null)
   const [holidayData, setHolidayData] = useState(() => holidaySync.read())
   const [calendar, setCalendar] = useState(
@@ -76,7 +77,8 @@ export function CalendarApp(): React.ReactElement {
     start: todayYear - 10,
     end: todayYear + 10,
   })
-  const [almanacRecord, setAlmanacRecord] = useState<AlmanacRecord | null>(null)
+  const [loadedAlmanac, setLoadedAlmanac] = useState<AlmanacRecord | null>(null)
+  const almanacRecord = loadedAlmanac?.date === selectedDateKey ? loadedAlmanac : null
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
   const { trayStyle, trayFormat, trayClock, trayClockFormat, trayBackground, trayForeground } = preferences
@@ -136,7 +138,7 @@ export function CalendarApp(): React.ReactElement {
     const unsubscribeHidden = desktopApi.onCalendarHidden(closeMenus)
     const unsubscribeShown = desktopApi.onCalendarShown(() => {
       closeMenus()
-      calendarWindowRef.current?.parentElement?.scrollTo(0, 0)
+      calendarShellRef.current?.scrollTo(0, 0)
     })
     const onVisibilityChange = (): void => {
       if (document.visibilityState === 'hidden') closeMenus()
@@ -152,8 +154,8 @@ export function CalendarApp(): React.ReactElement {
   }, [closeMenus])
 
   useEffect(() => {
-    if (isTauriRuntime() && calendarWindowRef.current) {
-      return attachPopupAnimation(calendarWindowRef.current)
+    if (isTauriRuntime() && calendarShellRef.current) {
+      return attachPopupAnimation(calendarShellRef.current)
     }
   }, [])
 
@@ -206,6 +208,8 @@ export function CalendarApp(): React.ReactElement {
     () => buildMonthDays(viewYear, viewMonth, holidayMap, parseDate(todayKey), preferences.weekStart),
     [holidayMap, todayKey, viewMonth, viewYear, preferences.weekStart],
   )
+  // 空月份也给订阅圆点留出位置，避免切月时整窗跟着变高或变矮。
+  const hasEnabledSubscriptions = sources.some((item) => item.enabled)
   const { month: monthEvents, byDate } = useMemo(
     () => subscriptionMonth(sources, days),
     [sources, days],
@@ -302,25 +306,24 @@ export function CalendarApp(): React.ReactElement {
     const unsubscribe = desktopApi.onAlmanacUpdated((record) => {
       if (record === null) {
         cancelled = true
-        setAlmanacRecord(null)
+        setLoadedAlmanac(null)
         setAlmanacRevision((revision) => revision + 1)
       } else if (record.date === selectedDateKey) {
         // A pushed fresh record must not be overwritten by an older cache response.
         cancelled = true
-        setAlmanacRecord(record)
+        setLoadedAlmanac(record)
       }
     })
 
-    setAlmanacRecord((current) => current?.date === selectedDateKey ? current : null)
     void desktopApi
       .getAlmanac(selectedDateKey)
       .then((result) => {
         if (!cancelled) {
-          setAlmanacRecord(result.record)
+          setLoadedAlmanac(result.record)
         }
       })
       .catch(() => {
-        if (!cancelled) setAlmanacRecord(null)
+        if (!cancelled) setLoadedAlmanac(null)
       })
 
     return () => {
@@ -464,6 +467,7 @@ export function CalendarApp(): React.ReactElement {
 
   return (
     <main
+      ref={calendarShellRef}
       className="app-shell"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -592,7 +596,7 @@ export function CalendarApp(): React.ReactElement {
           </div>
 
           <div
-            className={classNames('month-grid', byDate.size > 0 && 'has-subscriptions')}
+            className={classNames('month-grid', hasEnabledSubscriptions && 'has-subscriptions')}
             role="group"
             aria-label="月历，使用方向键移动，按回车选择日期"
           >
@@ -771,7 +775,7 @@ export function CalendarApp(): React.ReactElement {
                   <p>部分日历更新失败，正显示缓存。可在管理订阅中重试。</p>
                 )}
                 {!monthEvents.length && (
-                  <p>{sources.some((item) => item.enabled) ? '本月没有订阅节日' : '所有订阅均已隐藏'}</p>
+                  <p>{hasEnabledSubscriptions ? '本月没有订阅节日' : '所有订阅均已隐藏'}</p>
                 )}
                 {monthEvents.map(({ name, title, color, startDate, endDate, jumpDate }, index) => (
                   <button

@@ -186,6 +186,7 @@ button.subscription-event:hover {
   font-size: 12px;
 }
 .subscription-row .subscription-add {
+  min-width: calc(5em + 20px);
   border-radius: 14px;
   padding-inline: 10px;
   background: var(--calendar-blue-soft);

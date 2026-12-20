@@ -200,9 +200,13 @@ export function SubscriptionSettings({
               <span className="subscription-dot" style={{ backgroundColor: color }} />
               <div className="subscription-name">
                 <strong title={name}>{name}</strong>
-                <small>{enabled ? new Date(updatedAt).toLocaleString('zh-CN', {
-                  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-                }) + ' 更新' : '已隐藏，暂停自动更新'}</small>
+                <small>
+                  {pending === url ? '更新中…'
+                    : !enabled ? '已隐藏，暂停自动更新'
+                    : new Date(updatedAt).toLocaleString('zh-CN', {
+                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                      }) + ' 更新'}
+                </small>
                 {syncError && <small className="subscription-warning" title={syncError}>更新失败，已保留缓存</small>}
               </div>
               <button
@@ -213,7 +217,7 @@ export function SubscriptionSettings({
                 onClick={() => void applyChange(url, () => subscriptions.sync(url), '已更新订阅')}
               >
                 <SubscriptionIcon name="refresh" />
-                <span>{pending === url ? '更新中…' : '刷新'}</span>
+                <span>刷新</span>
               </button>
               <button
                 className="settings-text-button"
