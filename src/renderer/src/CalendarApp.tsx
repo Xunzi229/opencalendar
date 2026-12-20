@@ -10,7 +10,7 @@ import { desktopApi, isTauriRuntime } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
 import { usePreferences } from './usePreferences'
-import { formatTrayDate, trayClockPattern, trayPreview } from './trayDate'
+import { defaultClockFormat, formatTrayDate, trayClockPattern, trayClockPreview, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
@@ -86,11 +86,21 @@ export function CalendarApp(): React.ReactElement {
     if (!custom && !customTray.current) return
     customTray.current = custom
     const date = parseDate(todayKey)
-    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date)
     const clock = trayClock ? trayClockPattern(trayClockFormat, date) : null
-    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(() => {
+    const failed = () => {
       setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
-    })
+    }
+    if (trayClock && navigator.userAgent.includes('Windows')) {
+      const tooltip = (text: string) => trayFormat.trim() ? formatTrayDate(trayFormat, new Date()) : text
+      const unsubscribe = desktopApi.onTrayClock(text => {
+        void desktopApi.setTrayImage(trayClockPreview(text), tooltip(text)).catch(failed)
+      })
+      const text = formatTrayDate(trayClockFormat.trim() || defaultClockFormat, new Date())
+      void desktopApi.setTrayAppearance(trayClockPreview(text), tooltip(text), clock).catch(failed)
+      return unsubscribe
+    }
+    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date)
+    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(failed)
   }, [todayKey, trayStyle, trayFormat, trayClock, trayClockFormat])
 
   const closeMenus = useCallback((): void => {

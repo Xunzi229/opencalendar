@@ -73,6 +73,16 @@
   font-variant-numeric: tabular-nums;
   color: var(--calendar-blue);
 }
+.tray-appearance .tray-clock-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tray-clock-preview img {
+  flex: none;
+  box-shadow: var(--glass-shadow);
+  border-radius: 18%;
+}
 .tray-reset {
   display: block;
   margin: 6px 0 8px auto;

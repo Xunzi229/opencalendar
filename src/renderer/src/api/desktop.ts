@@ -8,6 +8,8 @@ import type {
 import type { ClockSnapshot } from '../../../shared/clock/types'
 
 export interface DesktopApi {
+  onTrayClock(listener: (text: string) => void): () => void
+  setTrayImage(icon: string, tooltip: string): Promise<void>
   setTrayAppearance(icon: string | null, tooltip: string, clock: string | null): Promise<void>
   fetchHolidayCalendar(url: string): Promise<string>
   openSettings(subscriptions: boolean): Promise<void>
@@ -76,6 +78,8 @@ function subscribe<T>(
 }
 
 const browserDesktopApi: DesktopApi = {
+  onTrayClock() { return () => {} },
+  async setTrayImage() {},
   async setTrayAppearance() {},
   async openSettings(subscriptions) {
     window.location.assign(subscriptions ? './?view=settings&page=subscriptions' : './?view=settings')
@@ -173,9 +177,19 @@ const browserDesktopApi: DesktopApi = {
   },
 }
 
+function trayPng(icon: string): number[] {
+  return Array.from(atob(icon.split(',')[1]), char => char.charCodeAt(0))
+}
+
 const tauriDesktopApi: DesktopApi = {
+  onTrayClock(listener) {
+    return subscribe<string>('tray-clock', listener)
+  },
+  setTrayImage(icon, tooltip) {
+    return invoke('set_tray_image', { png: trayPng(icon), tooltip })
+  },
   setTrayAppearance(icon, tooltip, clock) {
-    const png = icon ? Array.from(atob(icon.split(',')[1]), char => char.charCodeAt(0)) : null
+    const png = icon ? trayPng(icon) : null
     return invoke('set_tray_appearance', { png, tooltip, clock })
   },
   openSettings(subscriptions) {

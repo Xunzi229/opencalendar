@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi } from './api/desktop'
 import { parseDate } from './calendar'
 import type { CalendarPreferences, TrayStyle } from './preferences'
-import { defaultClockFormat, formatTrayDate, trayPreview } from './trayDate'
+import { defaultClockFormat, formatTrayDate, trayClockPreview, trayPreview } from './trayDate'
 import './tray-appearance.css'
 
 const styles = [
@@ -12,10 +12,11 @@ const styles = [
   ['weekday', '星期'],
 ] as const
 
-const clockHint = navigator.userAgent.includes('Windows')
-  ? '用可拖动的任务栏时钟替换图标，左键看日历，右键打开菜单。'
+const windows = navigator.userAgent.includes('Windows')
+const clockHint = windows
+  ? '完整内容会缩小排进同一个图标，短格式更清晰。'
   : navigator.userAgent.includes('Macintosh')
-    ? '用菜单栏时钟替换日历图标。'
+    ? '在菜单栏直接显示日期和时间文字。'
     : '能否显示取决于桌面面板。'
 
 export function TrayAppearance({ style, format, clock, clockFormat, onChange }: {
@@ -31,6 +32,26 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
     id, label, src: trayPreview(id, today),
   })), [today])
   const selected = options.find(item => item.id === style)!
+  const [now, setNow] = useState(() => new Date())
+  const preview = useRef<HTMLDivElement>(null)
+  const clockText = formatTrayDate(clockFormat.trim() || defaultClockFormat, now)
+  const followIcon = windows && clock && !format.trim()
+
+  useEffect(() => {
+    if (!clock) return
+    let timer: number
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearInterval(timer)
+      if (!entry.isIntersecting) return
+      setNow(new Date())
+      timer = window.setInterval(() => setNow(new Date()), 1000)
+    })
+    observer.observe(preview.current!)
+    return () => {
+      observer.disconnect()
+      window.clearInterval(timer)
+    }
+  }, [clock])
 
   return (
     <details
@@ -49,7 +70,7 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
           <img src={selected.src} width="20" height="20" alt="" />
         )}
         <strong>托盘图标</strong>
-        {clock ? '常驻时钟' : selected.label}
+        {clock ? '自定义格式' : selected.label}
         <span className="select-caret" aria-hidden="true" />
       </summary>
       <div className="tray-styles" role="group" aria-label="图标样式">
@@ -58,8 +79,8 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
             type="button"
             key={id}
             data-tray-style={id}
-            aria-pressed={style === id}
-            onClick={() => onChange({ trayStyle: id })}
+            aria-pressed={!clock && style === id}
+            onClick={() => onChange({ trayStyle: id, trayClock: false })}
           >
             <img src={src} width="24" height="24" alt="" />
             {label}
@@ -68,10 +89,8 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
       </div>
       <div className="settings-toggle-row tray-clock-row">
         <div>
-          <strong id="tray-clock-label">常驻时钟</strong>
-          <p className="settings-hint" id="tray-clock-hint">
-            {clockHint}{clock && '关闭时钟后恢复所选图标。'}
-          </p>
+          <strong id="tray-clock-label">自定义格式</strong>
+          <p className="settings-hint" id="tray-clock-hint">{clockHint}</p>
         </div>
         <button
           id="tray-clock"
@@ -86,38 +105,45 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
           <span />
         </button>
       </div>
-      {clock && (
-        <>
-          <input
-            id="tray-clock-format"
-            className="settings-input"
-            aria-label="常驻时钟格式"
-            aria-describedby="tray-time-hint tray-date-hint"
-            value={clockFormat}
-            onChange={event => onChange({ trayClockFormat: event.target.value })}
-            maxLength={48}
-            placeholder={defaultClockFormat}
-            spellCheck={false}
-          />
-          <ClockPreview format={clockFormat} />
-          <p className="settings-hint" id="tray-time-hint">时 HH / H　分 mm / m　秒 ss / s</p>
-        </>
-      )}
-      <label className="tray-hover-label" htmlFor="tray-date-format">悬停日期格式</label>
-      <input
-        id="tray-date-format"
-        className="settings-input"
-        value={format}
-        onChange={event => onChange({ trayFormat: event.target.value })}
-        maxLength={32}
-        placeholder="日历 · YYYY-MM-DD"
-        aria-describedby="tray-date-hint"
-        spellCheck={false}
-      />
-      <output htmlFor="tray-date-format">{formatTrayDate(format, today)}</output>
+      <div ref={preview}>
+        {clock && (
+          <>
+            <input
+              id="tray-clock-format"
+              className="settings-input"
+              aria-label="自定义图标格式"
+              aria-describedby="tray-time-hint tray-date-hint"
+              value={clockFormat}
+              onChange={event => onChange({ trayClockFormat: event.target.value })}
+              maxLength={48}
+              placeholder={defaultClockFormat}
+              spellCheck={false}
+            />
+            <ClockPreview text={clockText} />
+            <p className="settings-hint" id="tray-time-hint">
+              试试 MM-DD 或 HH:mm:ss。时 HH / H　分 mm / m　秒 ss / s
+            </p>
+          </>
+        )}
+        <label className="tray-hover-label" htmlFor="tray-date-format">悬停日期格式</label>
+        <input
+          id="tray-date-format"
+          className="settings-input"
+          value={format}
+          onChange={event => onChange({ trayFormat: event.target.value })}
+          maxLength={32}
+          placeholder={windows && clock ? '跟随图标完整文字' : '日历 · YYYY-MM-DD'}
+          aria-describedby="tray-date-hint"
+          spellCheck={false}
+        />
+        <output htmlFor="tray-date-format" aria-live="off">
+          {followIcon ? clockText : formatTrayDate(format, clock ? now : today)}
+        </output>
+      </div>
       <p className="settings-hint" id="tray-date-hint">
         年 YYYY / YY　月 MM / M　日 DD / D<br />
-        星期 ddd（{formatTrayDate('ddd', today)}）或 dddd（{formatTrayDate('dddd', today)}）。留空使用默认格式。
+        星期 ddd（{formatTrayDate('ddd', today)}）或 dddd（{formatTrayDate('dddd', today)}）。<br />
+        {windows && clock ? '留空时，悬停显示图标的完整文字。' : '留空使用默认格式。'}
       </p>
       <button
         type="button"
@@ -132,28 +158,17 @@ export function TrayAppearance({ style, format, clock, clockFormat, onChange }: 
   )
 }
 
-function ClockPreview({ format }: { format: string }) {
-  const [now, setNow] = useState(() => new Date())
-  const preview = useRef<HTMLOutputElement>(null)
-
-  useEffect(() => {
-    let timer: number
-    const observer = new IntersectionObserver(([entry]) => {
-      window.clearInterval(timer)
-      if (!entry.isIntersecting) return
-      setNow(new Date())
-      timer = window.setInterval(() => setNow(new Date()), 1000)
-    })
-    observer.observe(preview.current!)
-    return () => {
-      observer.disconnect()
-      window.clearInterval(timer)
-    }
-  }, [])
-
+function ClockPreview({ text }: { text: string }) {
+  const icon = useMemo(() => windows ? trayClockPreview(text) : '', [text])
   return (
-    <output ref={preview} htmlFor="tray-clock-format" aria-live="off">
-      {formatTrayDate(format.trim() || defaultClockFormat, now)}
+    <output className="tray-clock-preview" htmlFor="tray-clock-format" aria-live="off">
+      {icon && (
+        <>
+          <img src={icon} width="16" height="16" alt="图标原尺寸" />
+          <img src={icon} width="48" height="48" alt="图标放大三倍" />
+        </>
+      )}
+      <span>{text}</span>
     </output>
   )
 }
