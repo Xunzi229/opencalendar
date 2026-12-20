@@ -13,7 +13,11 @@
 | ![月历中显示农历、休班标记和下个假期倒计时](html/screenshots/calendar.png) | ![个性化设置中预览周日开头的月历，独立开关农历与休班标记](html/screenshots/settings-appearance.png) |
 
 <details>
-<summary>查看节日订阅和 macOS 菜单栏时钟示例</summary>
+<summary>查看深色模式、软件更新、节日订阅和菜单栏时钟</summary>
+
+| 深色模式 | 软件更新 |
+| :---: | :---: |
+| ![深色玻璃背景下的个性化设置](html/screenshots/settings-dark.png) | ![关于页显示当前版本、检查更新按钮和自动检查开关](html/screenshots/settings-checked.png) |
 
 | 按颜色区分不同的节日来源 | 自定义菜单栏日期和时间 |
 | :---: | :---: |
