@@ -10,7 +10,7 @@ import { desktopApi, isTauriRuntime } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { DayLabel } from './DayLabel'
 import { usePreferences } from './usePreferences'
-import { formatTrayDate, trayPreview } from './trayDate'
+import { formatTrayDate, trayClockPattern, trayPreview } from './trayDate'
 import { holidaySync } from './holidaySync'
 import { subscriptionGroups, subscriptionMonth } from './subscriptions'
 import { subscriptions, useSubscriptions } from './useSubscriptions'
@@ -20,7 +20,7 @@ import type { ClockSnapshot } from '../../shared/clock/types'
 import {
   text,
   holidayRangesByYear,
-  weekDays,
+  weekDaysFor,
   monthOptions,
   holidayOptions,
   classNames,
@@ -77,20 +77,21 @@ export function CalendarApp(): React.ReactElement {
   const [almanacRecord, setAlmanacRecord] = useState<AlmanacRecord | null>(null)
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
-  const { trayStyle, trayFormat } = preferences
+  const { trayStyle, trayFormat, trayClock, trayClockFormat } = preferences
   const customTray = useRef(false)
   useEffect(() => {
     if (!isTauriRuntime()) return
     // 默认图标由原生端随日期更新，仅从自定义切回时需要主动恢复。
-    const custom = trayStyle !== 'original' || !!trayFormat
+    const custom = trayClock || trayStyle !== 'original' || !!trayFormat
     if (!custom && !customTray.current) return
     customTray.current = custom
     const date = parseDate(todayKey)
     const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date)
-    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date)).catch(() => {
+    const clock = trayClock ? trayClockPattern(trayClockFormat, date) : null
+    void desktopApi.setTrayAppearance(icon, formatTrayDate(trayFormat, date), clock).catch(() => {
       setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
     })
-  }, [todayKey, trayStyle, trayFormat])
+  }, [todayKey, trayStyle, trayFormat, trayClock, trayClockFormat])
 
   const closeMenus = useCallback((): void => {
     setMenu(null)
@@ -176,8 +177,8 @@ export function CalendarApp(): React.ReactElement {
     [viewYear, todayYear, todayMap, availableYears],
   )
   const days = useMemo(
-    () => buildMonthDays(viewYear, viewMonth, holidayMap, parseDate(todayKey)),
-    [holidayMap, todayKey, viewMonth, viewYear],
+    () => buildMonthDays(viewYear, viewMonth, holidayMap, parseDate(todayKey), preferences.weekStart),
+    [holidayMap, todayKey, viewMonth, viewYear, preferences.weekStart],
   )
   const { month: monthEvents, byDate } = useMemo(
     () => subscriptionMonth(sources, days),
@@ -193,7 +194,7 @@ export function CalendarApp(): React.ReactElement {
       year: date.getFullYear(),
       month: date.getMonth() + 1,
       day: date.getDate(),
-      weekday: weekDays[(date.getDay() + 6) % 7],
+      weekday: weekDaysFor()[date.getDay()],
       lunar: getLunarDate(date),
     }
   }, [selectedDateKey])
@@ -553,10 +554,10 @@ export function CalendarApp(): React.ReactElement {
 
         <div className="calendar-body">
           <div className="week-grid">
-            {weekDays.map((day, index) => (
+            {weekDaysFor(preferences.weekStart).map(day => (
               <div
                 key={day}
-                className={classNames('week-day', index > 4 && 'weekend')}
+                className={classNames('week-day', (day === '日' || day === '六') && 'weekend')}
               >
                 周{day}
               </div>

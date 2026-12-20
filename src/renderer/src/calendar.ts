@@ -1,5 +1,6 @@
 type DayKind = 'normal' | 'holiday' | 'workday' | 'muted'
 type BadgeKind = 'rest' | 'work'
+type WeekStart = 'sunday' | 'monday'
 type HolidayKey =
   | 'all'
   | 'new-year'
@@ -79,15 +80,8 @@ const text = {
     '\u672a\u914d\u7f6e\u6216 Key \u5931\u6548\u65f6\uff0c\u9ec4\u5386\u9762\u677f\u4f1a\u81ea\u52a8\u9690\u85cf\u3002',
 }
 
-const weekDays = [
-  '\u4e00',
-  '\u4e8c',
-  '\u4e09',
-  '\u56db',
-  '\u4e94',
-  '\u516d',
-  '\u65e5',
-]
+const sundayFirst = ['日', '一', '二', '三', '四', '五', '六']
+const mondayFirst = [...sundayFirst.slice(1), sundayFirst[0]]
 const monthOptions = Array.from({ length: 12 }, (_, index) => index + 1)
 
 const holidayOptions: HolidayOption[] = [
@@ -278,8 +272,8 @@ function syncCalendarDate(view: CalendarView, todayKey: string): CalendarView {
   return calendarForDate(todayKey)
 }
 
-function getMondayFirstWeekday(date: Date): number {
-  return (date.getDay() + 6) % 7
+function weekDaysFor(weekStart: WeekStart = 'sunday'): string[] {
+  return weekStart === 'monday' ? mondayFirst : sundayFirst
 }
 
 function addMonths(
@@ -378,9 +372,10 @@ function buildMonthDays(
   month: number,
   holidayMap: Record<string, HolidayInfo>,
   today: Date,
+  weekStart: WeekStart = 'sunday',
 ): CalendarDay[] {
-  const firstDay = new Date(year, month - 1, 1)
-  const startOffset = getMondayFirstWeekday(firstDay)
+  const weekday = new Date(year, month - 1, 1).getDay()
+  const startOffset = weekStart === 'monday' ? (weekday + 6) % 7 : weekday
   const gridStart = new Date(year, month - 1, 1 - startOffset)
   const todayKey = formatDate(today)
 
@@ -436,11 +431,11 @@ function buildYearWindow(start: number, end: number): number[] {
   return Array.from({ length: end - start + 1 }, (_, index) => start + index)
 }
 
-export type { CalendarDay, HolidayKey, HolidayRange }
+export type { CalendarDay, HolidayKey, HolidayRange, WeekStart }
 export {
   holidayRangesByYear,
   text,
-  weekDays,
+  weekDaysFor,
   monthOptions,
   holidayOptions,
   classNames,

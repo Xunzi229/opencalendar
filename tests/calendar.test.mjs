@@ -8,7 +8,7 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 })
 const {
-  getHolidayRange, addMonths, buildHolidayMap, buildCalendarHolidayMap,
+  getHolidayRange, addMonths, buildHolidayMap, buildCalendarHolidayMap, weekDaysFor,
   buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, syncCalendarDate, formatHolidayRange,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 
@@ -70,12 +70,27 @@ test('浏览其他年月时跨日只更新今天和跟随今天的选中日期',
   })
 })
 
-test('月历以周一开始并包含闰年二月二十九日', () => {
-  const days = buildMonthDays(2024, 2, {}, parseDate('2024-02-29'))
-  assert.equal(days.length, 42)
-  assert.equal(days[0].date.getDay(), 1)
-  assert.equal(days.filter(day => day.isCurrentMonth).length, 29)
-  assert.equal(days.find(day => day.isToday).key, '2024-02-29')
+test('月历默认周日开头，切换周一后月初与表头仍对齐', () => {
+  const today = parseDate('2026-02-01')
+  assert.deepEqual(weekDaysFor(), ['日', '一', '二', '三', '四', '五', '六'])
+  assert.deepEqual(weekDaysFor('monday'), ['一', '二', '三', '四', '五', '六', '日'])
+  assert.equal(buildMonthDays(2026, 2, {}, today)[0].key, '2026-02-01')
+  const monday = buildMonthDays(2026, 2, {}, today, 'monday')
+  assert.equal(monday[0].key, '2026-01-26')
+  assert.equal(monday[6].key, '2026-02-01')
+  assert.equal(buildMonthDays(2024, 1, {}, today, 'sunday')[0].key, '2023-12-31')
+  assert.equal(buildMonthDays(2024, 1, {}, today, 'monday')[0].key, '2024-01-01')
+})
+
+test('两种起始日都保留六周网格和闰年二月二十九日', () => {
+  const today = parseDate('2024-02-29')
+  for (const [start, first] of [['sunday', '2024-01-28'], ['monday', '2024-01-29']]) {
+    const days = buildMonthDays(2024, 2, {}, today, start)
+    assert.equal(days.length, 42)
+    assert.equal(days[0].key, first)
+    assert.equal(days.filter(day => day.isCurrentMonth).length, 29)
+    assert.equal(days.find(day => day.isToday).key, '2024-02-29')
+  }
 })
 
 test('跨年网格中的休息日和补班日保留标记', () => {

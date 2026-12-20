@@ -13,7 +13,7 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 })
-const { formatTrayDate } = await import(
+const { formatTrayDate, trayClockPattern } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 )
 
@@ -30,8 +30,30 @@ test('自定义悬停日期支持补零、中文星期和自定义分隔符', ()
   assert.equal(formatTrayDate('YY/MM/DD · ddd', date), '26/01/04 · 周日')
 })
 
-test('跨年按本地日期同步更新年月日和星期', () => {
-  const format = 'YYYY-MM-DD ddd'
-  assert.equal(formatTrayDate(format, new Date(2026, 11, 31, 23, 59)), '2026-12-31 周四')
-  assert.equal(formatTrayDate(format, new Date(2027, 0, 1)), '2027-01-01 周五')
+test('24 小时制支持补零和非补零，区分月份和分钟', () => {
+  const date = new Date(2026, 0, 4, 0, 5, 9)
+  assert.equal(formatTrayDate('MM/DD ddd HH:mm:ss', date), '01/04 周日 00:05:09')
+  assert.equal(formatTrayDate('M月D日 H时m分s秒', date), '1月4日 0时5分9秒')
+})
+
+test('跨年最后一秒到次日零点时日期、星期和时钟同步变化', () => {
+  const format = 'YYYY-MM-DD dddd HH:mm:ss'
+  assert.equal(
+    formatTrayDate(format, new Date(2026, 11, 31, 23, 59, 59)),
+    '2026-12-31 星期四 23:59:59',
+  )
+  assert.equal(formatTrayDate(format, new Date(2027, 0, 1)), '2027-01-01 星期五 00:00:00')
+})
+
+test('原生时钟使用 chrono 格式，替换中文星期并转义百分号', () => {
+  const date = new Date(2026, 0, 4)
+  assert.equal(trayClockPattern('   ', date), '%Y-%m-%d %H:%M:%S')
+  assert.equal(
+    trayClockPattern('YYYY年M月D日 dddd HH:mm:ss 100%', date),
+    '%Y年%-m月%-d日 星期日 %H:%M:%S 100%%',
+  )
+  assert.equal(
+    trayClockPattern('YY/MM/DD ddd H:m:s', new Date(2026, 0, 5)),
+    '%y/%m/%d 周一 %-H:%-M:%-S',
+  )
 })

@@ -1,18 +1,26 @@
+import type { WeekStart } from './calendar'
+
 export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
 
 export interface CalendarPreferences {
+  weekStart: WeekStart
   showLunar: boolean
   showBadges: boolean
   trayStyle: TrayStyle
   trayFormat: string
+  trayClock: boolean
+  trayClockFormat: string
 }
 
 export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
+  weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
   trayStyle: 'original',
   trayFormat: '',
+  trayClock: false,
+  trayClockFormat: '',
 }
 
 export function parsePreferences(raw: string | null): CalendarPreferences {
@@ -20,8 +28,9 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const value: unknown = JSON.parse(raw ?? 'null')
     if (!value || typeof value !== 'object') return { ...defaultPreferences }
     const record = value as Record<string, unknown>
-    const { trayStyle, trayFormat } = record
+    const { trayStyle, trayFormat, trayClockFormat } = record
     return {
+      weekStart: record.weekStart === 'monday' ? 'monday' : 'sunday',
       showLunar:
         typeof record.showLunar === 'boolean' ? record.showLunar : true,
       showBadges:
@@ -29,6 +38,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
       trayStyle: trayStyle === 'day' || trayStyle === 'monthDay' || trayStyle === 'weekday'
         ? trayStyle : 'original',
       trayFormat: typeof trayFormat === 'string' && trayFormat.length <= 32 ? trayFormat : '',
+      trayClock: record.trayClock === true,
+      trayClockFormat: typeof trayClockFormat === 'string' && trayClockFormat.length <= 48 ? trayClockFormat : '',
     }
   } catch {
     return { ...defaultPreferences }

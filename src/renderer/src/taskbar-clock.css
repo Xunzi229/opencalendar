@@ -1,0 +1,27 @@
+.taskbar-clock {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: max-content;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--calendar-surface);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  color: var(--calendar-text);
+  white-space: pre;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: none;
+}
+.taskbar-clock:hover {
+  box-shadow: inset 0 0 0 1px var(--calendar-border);
+  color: var(--calendar-blue);
+}
+.taskbar-clock:active {
+  cursor: grabbing;
+}
+.taskbar-clock:focus-visible {
+  outline-offset: -2px;
+}

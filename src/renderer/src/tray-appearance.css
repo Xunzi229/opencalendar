@@ -54,14 +54,28 @@
   border-color: currentColor;
   background: var(--calendar-blue-soft);
 }
-.tray-appearance input {
+.tray-clock-row, .tray-hover-label {
+  border-top: 1px solid var(--calendar-border);
+  padding-top: 9px;
+}
+.tray-hover-label {
+  display: block;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.tray-appearance .settings-input {
+  height: 32px;
   margin-block: 6px;
 }
 .tray-appearance output {
   display: block;
   overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
   color: var(--calendar-blue);
 }
-.tray-appearance .settings-hint {
-  margin-bottom: 12px;
+.tray-reset {
+  display: block;
+  margin: 6px 0 8px auto;
+  padding: 4px 6px;
+  border-radius: 6px;
 }

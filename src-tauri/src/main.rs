@@ -10,6 +10,8 @@ use std::{
 mod autostart;
 mod date_icon;
 mod subscription;
+#[cfg(target_os = "windows")]
+mod taskbar_clock;
 mod tray_position;
 
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
@@ -47,6 +49,8 @@ struct AppState {
   main_window_took_focus: Mutex<bool>,
   tray_anchor: Mutex<Option<(f64, f64, f64, f64)>>,
   icon_date: Mutex<NaiveDate>,
+  #[cfg(not(target_os = "windows"))]
+  title_clock: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
   calendar_size: Mutex<(f64, f64)>,
 }
 
@@ -297,6 +301,12 @@ fn main() {
       close_current_window,
       open_settings,
       set_tray_appearance,
+      #[cfg(target_os = "windows")]
+      taskbar_clock::place_taskbar_clock,
+      #[cfg(target_os = "windows")]
+      taskbar_clock::toggle_clock_calendar,
+      #[cfg(target_os = "windows")]
+      taskbar_clock::clock_menu,
       report_calendar_size,
       subscription::fetch_holiday_calendar,
       get_almanac
@@ -336,6 +346,8 @@ fn initialize_state(app: &App) -> Result<AppState, Box<dyn std::error::Error>> {
     last_main_window_hidden_at: Mutex::new(None),
     main_window_took_focus: Mutex::new(false),
     tray_anchor: Mutex::new(None),
+    #[cfg(not(target_os = "windows"))]
+    title_clock: Mutex::new(None),
     icon_date: Mutex::new(Local::now().date_naive()),
     calendar_size: Mutex::new((DEFAULT_WINDOW_WIDTH as f64, DEFAULT_WINDOW_HEIGHT as f64)),
   };
@@ -378,6 +390,8 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   let quit = item("quit", "退出 OpenCalendar", include_bytes!("../icons/menu/quit.png"))?;
   let divider = PredefinedMenuItem::separator(app)?;
   let menu = Menu::with_items(app, &[&show, &hide, &settings, &divider, &quit])?;
+  #[cfg(target_os = "windows")]
+  app.manage(menu.clone());
   let app_handle = app.handle().clone();
   let today = *app.state::<Arc<AppState>>().icon_date.lock().unwrap();
   let icon = date_icon::for_day(today.day())?;
@@ -423,6 +437,8 @@ fn show_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
     if let Some(settings) = app.get_webview_window("settings") {
       let _ = settings.hide();
     }
+    #[cfg(target_os = "windows")]
+    let anchor = anchor.or_else(|| app.get_webview_window("clock").and_then(|clock| taskbar_clock::anchor(&clock)));
     // 从菜单重开时重新查询图标位置，避免沿用上次点击的坐标。
     if let Ok(mut slot) = app.state::<Arc<AppState>>().tray_anchor.lock() {
       *slot = anchor;
@@ -713,15 +729,58 @@ fn position_window_near_tray(window: &WebviewWindow, requested: (f64, f64)) -> t
   Ok(window.set_position(position).is_ok())
 }
 
-#[tauri::command]
-fn set_tray_appearance(app: AppHandle, png: Option<Vec<u8>>, tooltip: String) -> Result<(), String> {
+#[cfg_attr(target_os = "windows", tauri::command(async))]
+#[cfg_attr(not(target_os = "windows"), tauri::command)]
+fn set_tray_appearance(app: AppHandle, png: Option<Vec<u8>>, tooltip: String, clock: Option<String>) -> Result<(), String> {
+  let tray = app.tray_by_id("calendar-tray").ok_or("找不到日历托盘")?;
+  #[cfg(target_os = "windows")]
+  {
+    taskbar_clock::set_enabled(&app, clock.is_some()).map_err(|error| error.to_string())?;
+    if clock.is_some() { return Ok(()); }
+  }
+  #[cfg(not(target_os = "windows"))]
+  {
+    set_title_clock(&app, clock.as_deref())?;
+    #[cfg(target_os = "macos")]
+    if clock.is_some() {
+      tray.set_icon(None).map_err(|error| error.to_string())?;
+      return tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string());
+    }
+  }
   let icon = match png {
     Some(bytes) => tauri::image::Image::from_bytes(&bytes),
     None => date_icon::for_day(Local::now().day()),
   }.map_err(|error| error.to_string())?;
-  let tray = app.tray_by_id("calendar-tray").ok_or("找不到日历托盘")?;
   tray.set_icon(Some(icon)).map_err(|error| error.to_string())?;
   tray.set_tooltip(Some(tooltip)).map_err(|error| error.to_string())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn set_title_clock(app: &AppHandle, pattern: Option<&str>) -> Result<(), String> {
+  let state = app.state::<Arc<AppState>>();
+  let mut task = state.title_clock.lock().unwrap();
+  if let Some(previous) = task.take() {
+    previous.abort();
+  }
+  let tray = app.tray_by_id("calendar-tray").unwrap();
+  let Some(pattern) = pattern else {
+    return tray.set_title(None::<&str>).map_err(|error| error.to_string());
+  };
+  let items = chrono::format::StrftimeItems::new(pattern).parse_to_owned()
+    .map_err(|error| error.to_string())?;
+  *task = Some(tauri::async_runtime::spawn(async move {
+    let mut last = String::new();
+    loop {
+      let now = Local::now();
+      let next = now.format_with_items(items.iter()).to_string();
+      if next != last {
+        let _ = tray.set_title(Some(&next));
+        last = next;
+      }
+      tokio::time::sleep(Duration::from_millis(1000 - now.timestamp_subsec_millis() as u64)).await;
+    }
+  }));
+  Ok(())
 }
 
 fn update_date_icon(app: &AppHandle) {

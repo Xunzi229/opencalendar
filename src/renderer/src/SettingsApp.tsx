@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { desktopApi, isTauriRuntime } from './api/desktop'
-import { buildMonthDays, buildHolidayMap, classNames, text, weekDays } from './calendar'
+import { buildMonthDays, buildHolidayMap, classNames, text, weekDaysFor } from './calendar'
 import { DayLabel } from './DayLabel'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
@@ -71,12 +71,13 @@ export function SettingsApp(): React.ReactElement {
   )
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
-  // 春节前一周同时包含工作日、补班和假期，两个开关都能直接预览。
-  const preview = useMemo(() =>
-    buildMonthDays(2026, 2, buildHolidayMap(2026), new Date(2026, 1, 11))
-      .filter((day) => day.isCurrentMonth && day.day >= 9 && day.day <= 15),
-    [],
-  )
+  const weekDays = weekDaysFor(preferences.weekStart)
+  // 固定在春节前有补班的这一周，切换起始日后仍能预览休班标记。
+  const preview = useMemo(() => {
+    const days = buildMonthDays(2026, 2, buildHolidayMap(2026), new Date(2026, 1, 11), preferences.weekStart)
+    const start = Math.floor(days.findIndex(day => day.isToday) / 7) * 7
+    return days.slice(start, start + 7)
+  }, [preferences.weekStart])
   const [preferenceMessage, setPreferenceMessage] = useState('')
   const [keyLoading, setKeyLoading] = useState(true)
   const [keyLoadFailed, setKeyLoadFailed] = useState(false)
@@ -332,11 +333,29 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'appearance'}
           >
             <figure className="settings-preview">
-              <figcaption>月历预览<span>2026年2月</span></figcaption>
+              <figcaption>
+                <div>月历预览 <span>2026年2月</span></div>
+                <div className="week-start" role="group" aria-label="每周起始日">
+                  <span>每周起始日</span>
+                  {(['sunday', 'monday'] as const).map(weekStart => (
+                    <button
+                      type="button"
+                      key={weekStart}
+                      data-week-start={weekStart}
+                      aria-pressed={preferences.weekStart === weekStart}
+                      onClick={() => updatePreference({ weekStart })}
+                    >
+                      {weekStart === 'sunday' ? '周日' : '周一'}
+                    </button>
+                  ))}
+                </div>
+              </figcaption>
               <div className="month-grid" aria-hidden="true">
                 {preview.map((day, index) => (
                   <div key={day.key}>
-                    <div className={classNames('week-day', index > 4 && 'weekend')}>周{weekDays[index]}</div>
+                    <div className={classNames('week-day', [0, 6].includes(day.date.getDay()) && 'weekend')}>
+                      周{weekDays[index]}
+                    </div>
                     <span className={classNames(
                       'day-cell',
                       day.isToday && 'is-today',
@@ -386,6 +405,8 @@ export function SettingsApp(): React.ReactElement {
             <TrayAppearance
               style={preferences.trayStyle}
               format={preferences.trayFormat}
+              clock={preferences.trayClock}
+              clockFormat={preferences.trayClockFormat}
               onChange={updatePreference}
             />
             <p className="settings-footnote" role="status">

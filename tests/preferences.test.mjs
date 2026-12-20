@@ -19,10 +19,13 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
   )
 
 const defaults = {
+  weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
   trayStyle: 'original',
   trayFormat: '',
+  trayClock: false,
+  trayClockFormat: '',
 }
 
 test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
@@ -33,6 +36,12 @@ test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
     parsePreferences('{"showLunar":false,"showBadges":"false"}'),
     { ...defaults, showLunar: false },
   )
+})
+
+test('每周默认从周日开始，可设置为周一', () => {
+  assert.equal(parsePreferences('{"weekStart":"monday"}').weekStart, 'monday')
+  assert.equal(parsePreferences('{"weekStart":"saturday"}').weekStart, 'sunday')
+  assert.equal(parsePreferences('{"showBadges":true}').weekStart, 'sunday')
 })
 
 test('托盘样式和日期格式独立读取，无效字段单独恢复默认值', () => {
@@ -55,6 +64,23 @@ test('托盘样式和日期格式独立读取，无效字段单独恢复默认�
   assert.equal(parsePreferences(JSON.stringify({ trayFormat: limit + '日' })).trayFormat, '')
 })
 
+test('托盘时钟开关只接受布尔值，格式最长 48 个字符', () => {
+  const limit = '日'.repeat(48)
+  assert.deepEqual(
+    parsePreferences(JSON.stringify({ trayClock: true, trayClockFormat: limit })),
+    { ...defaults, trayClock: true, trayClockFormat: limit },
+  )
+  assert.deepEqual(
+    parsePreferences(JSON.stringify({ trayClock: true, trayClockFormat: limit + '日' })),
+    { ...defaults, trayClock: true },
+  )
+  assert.deepEqual(
+    parsePreferences('{"trayClock":"true","trayClockFormat":"HH:mm:ss"}'),
+    { ...defaults, trayClockFormat: 'HH:mm:ss' },
+  )
+  assert.deepEqual(parsePreferences('{"trayClockFormat":42}'), defaults)
+})
+
 test('单项设置保留其他选项，保存成功才广播更新', () => {
   const originalWindow = globalThis.window
   const entries = new Map([
@@ -69,12 +95,17 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
     dispatchEvent: (event) => notifications.push(event.type),
   }
   try {
-    const tray = { trayStyle: 'monthDay', trayFormat: 'M月D日 ddd' }
+    const tray = {
+      trayStyle: 'monthDay',
+      trayFormat: 'M月D日 ddd',
+      trayClock: true,
+      trayClockFormat: 'HH:mm:ss',
+    }
     savePreferences(tray)
     assert.deepEqual(readPreferences(), { ...defaults, ...tray, showLunar: false })
     assert.deepEqual(notifications, ['calendar-preferences-changed'])
     savePreferences({ showBadges: false })
-    const saved = { ...tray, showLunar: false, showBadges: false }
+    const saved = { ...defaults, ...tray, showLunar: false, showBadges: false }
     assert.deepEqual(readPreferences(), saved)
     assert.equal(notifications.length, 2)
     globalThis.window.localStorage.setItem = () => {

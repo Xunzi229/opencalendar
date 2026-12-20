@@ -822,12 +822,38 @@ button.day-cell:hover {
 }
 .settings-preview figcaption {
   font-weight: 600;
-  margin-bottom: 11px;
+  margin-bottom: 5px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 .settings-preview figcaption span {
   font-size: 12px;
   font-weight: 400;
   color: var(--calendar-muted-text);
+}
+.week-start {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+  background: var(--calendar-muted-surface);
+  padding: 2px;
+  font-size: 12px;
+}
+.week-start span {
+  padding-inline: 6px;
+}
+.week-start button {
+  padding: 2px 7px;
+  color: var(--calendar-muted-text);
+  border-radius: 7px;
+}
+.week-start button:hover {
+  background: var(--calendar-muted-surface);
+}
+.week-start button[aria-pressed='true'] {
+  background: var(--calendar-surface);
+  color: var(--calendar-blue);
+  box-shadow: var(--glass-shadow);
 }
 .settings-preview .week-day {
   color: var(--calendar-muted-text);

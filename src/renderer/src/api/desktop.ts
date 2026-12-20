@@ -8,7 +8,7 @@ import type {
 import type { ClockSnapshot } from '../../../shared/clock/types'
 
 export interface DesktopApi {
-  setTrayAppearance(icon: string | null, tooltip: string): Promise<void>
+  setTrayAppearance(icon: string | null, tooltip: string, clock: string | null): Promise<void>
   fetchHolidayCalendar(url: string): Promise<string>
   openSettings(subscriptions: boolean): Promise<void>
   onShowSubscriptions(listener: () => void): () => void
@@ -174,9 +174,9 @@ const browserDesktopApi: DesktopApi = {
 }
 
 const tauriDesktopApi: DesktopApi = {
-  setTrayAppearance(icon, tooltip) {
+  setTrayAppearance(icon, tooltip, clock) {
     const png = icon ? Array.from(atob(icon.split(',')[1]), char => char.charCodeAt(0)) : null
-    return invoke('set_tray_appearance', { png, tooltip })
+    return invoke('set_tray_appearance', { png, tooltip, clock })
   },
   openSettings(subscriptions) {
     return invoke('open_settings', { subscriptions })
