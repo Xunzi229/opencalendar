@@ -1,3 +1,5 @@
+@import './subscriptions.css';
+
 :root {
   font-family:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text',
@@ -12,15 +14,15 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   --window-corner-radius: 28px;
-  --calendar-surface: #f5f5f5;
-  --calendar-muted-surface: #f5f5f5;
+  --calendar-surface: #fff;
+  --calendar-muted-surface: #f6f7f9;
   --calendar-border: #e9e9ec;
   --calendar-text: #303033;
-  --calendar-muted-text: #81818a;
-  --calendar-faded-text: #b8b8bf;
-  --calendar-red: #ff5965;
+  --calendar-muted-text: #686872;
+  --calendar-faded-text: #a4a5ad;
+  --calendar-red: #dc394b;
   --calendar-red-soft: #fcf0f0;
-  --calendar-blue: #d94755;
+  --calendar-blue: #c63243;
   --calendar-blue-soft: #fbe9eb;
 }
 * {
@@ -98,7 +100,7 @@ button:disabled {
 .toolbar {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   padding: 20px 20px 4px;
   gap: 10px;
@@ -107,6 +109,10 @@ button:disabled {
 .toolbar-start {
   grid-column: 1;
   grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
 }
 .toolbar-center {
   grid-column: 1 / -1;
@@ -124,7 +130,7 @@ button:disabled {
   border: 0;
   background: transparent;
   box-shadow: none;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.2px;
 }
@@ -146,17 +152,26 @@ button:disabled {
 .toolbar-start .control,
 .toolbar .today-button {
   min-width: 0;
-  height: 24px;
+  height: 26px;
   padding: 0 6px;
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--calendar-muted-text);
-  font-size: 11px;
+  font-size: 12px;
+}
+.toolbar-start .control:hover,
+.toolbar-start .control[aria-expanded='true'],
+.toolbar .today-button:hover {
+  background: var(--calendar-muted-surface);
+  color: var(--calendar-text);
 }
 .toolbar .today-button {
   grid-column: 2;
   grid-row: 2;
+  color: var(--calendar-blue);
+  background: var(--calendar-red-soft);
+  padding-inline: 10px;
 }
 .control,
 .today-button,
@@ -286,7 +301,7 @@ button:disabled {
   background: var(--calendar-blue);
 }
 .calendar-body {
-  padding: 0 18px 10px;
+  padding: 0 18px 16px;
 }
 .week-grid,
 .month-grid {
@@ -294,22 +309,22 @@ button:disabled {
   grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .week-grid {
-  margin-bottom: 6px;
-  border-bottom: 0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--calendar-border);
 }
 .week-day {
   display: grid;
   place-items: center;
   height: 29px;
-  color: var(--calendar-text);
+  color: var(--calendar-muted-text);
   font-size: 11px;
   font-weight: 500;
 }
 .week-day.weekend {
-  color: var(--calendar-text);
+  color: var(--calendar-red);
 }
 .month-grid {
-  row-gap: 2px;
+  row-gap: 4px;
 }
 .day-cell {
   position: relative;
@@ -318,8 +333,9 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  padding: 0 1px;
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
@@ -330,8 +346,8 @@ button:disabled {
   background: var(--calendar-muted-surface);
 }
 .day-number {
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 16px;
+  font-weight: 500;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.25px;
@@ -342,7 +358,7 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-top: 1px;
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 400;
   line-height: 1.4;
   color: var(--calendar-muted-text);
@@ -379,14 +395,14 @@ button:disabled {
 }
 .day-badge {
   position: absolute;
-  top: 1px;
-  right: 1px;
-  min-width: 11px;
-  height: 11px;
+  top: 0;
+  right: -5px;
+  min-width: 12px;
+  height: 12px;
   display: grid;
   place-items: center;
   border-radius: 4px;
-  font-size: 8px;
+  font-size: 9px;
   line-height: 1;
 }
 .badge-rest {
@@ -399,12 +415,11 @@ button:disabled {
 }
 .is-today .day-badge {
   background: #fff;
-  top: -1px;
-  right: -1px;
+  box-shadow: 0 0 0 1px var(--calendar-border);
 }
 .detail-panel {
-  padding: 8px 20px 16px;
-  border-top: 0;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--calendar-border);
   background: var(--calendar-muted-surface);
 }
 .selection-summary {
@@ -586,12 +601,6 @@ button:disabled {
   color: #fff;
   box-shadow: 0 2px 5px #087cf018;
 }
-.settings-sidebar-caption {
-  margin-top: auto;
-  padding: 24px 6px 0;
-  color: #94949c;
-  font-size: 10px;
-}
 .settings-content {
   min-width: 0;
   min-height: 0;
@@ -652,7 +661,7 @@ button:disabled {
 }
 .settings-intro p {
   margin: 0;
-  color: #919199;
+  color: var(--calendar-muted-text);
   font-size: 12px;
   line-height: 1.7;
 }
@@ -667,7 +676,7 @@ button:disabled {
   margin: 12px 4px 0;
   font-size: 11px;
   line-height: 1.8;
-  color: #92929a;
+  color: var(--calendar-muted-text);
 }
 .settings-bottom-bar {
   flex-shrink: 0;
@@ -923,6 +932,9 @@ button:disabled {
 }
 .selection-summary > span:first-child {
   flex-shrink: 0;
+  color: var(--calendar-text);
+  font-size: 12px;
+  font-weight: 500;
 }
 .summary-festival {
   text-align: left;
@@ -1010,9 +1022,6 @@ button:disabled {
   .settings-nav-item {
     padding-inline: 8px;
     gap: 6px;
-  }
-  .settings-sidebar-caption {
-    display: none;
   }
   .settings-feature-grid {
     grid-template-columns: 1fr;

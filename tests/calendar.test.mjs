@@ -9,7 +9,7 @@ const { outputText } = ts.transpileModule(source, {
 })
 const {
   getHolidayRange, addMonths, buildHolidayMap, buildCalendarHolidayMap,
-  buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, syncCalendarDate,
+  buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, syncCalendarDate, formatHolidayRange,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`)
 
 test('农历使用真实日期，正确显示春节、中秋及闰月', () => {
@@ -35,6 +35,13 @@ test('运行中切换时区后仍按本地日期显示农历', () => {
 test('月份切换正确跨年', () => {
   assert.deepEqual(addMonths(2026, 12, 1), { year: 2027, month: 1 })
   assert.deepEqual(addMonths(2026, 1, -1), { year: 2025, month: 12 })
+})
+
+test('节日范围合并重复的年月，跨年时保留两端年份', () => {
+  assert.equal(formatHolidayRange('2026-06-01', '2026-06-01'), '6月1日')
+  assert.equal(formatHolidayRange('2026-02-15', '2026-02-23'), '2月15日至23日')
+  assert.equal(formatHolidayRange('2026-09-30', '2026-10-01'), '9月30日至10月1日')
+  assert.equal(formatHolidayRange('2026-12-31', '2027-01-02'), '2026-12-31 至 2027-01-02')
 })
 
 test('选中今天时跨年唤醒直接跟随新日期，同日同步复用原视图', () => {

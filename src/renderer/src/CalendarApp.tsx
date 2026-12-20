@@ -10,6 +10,8 @@ import { desktopApi, isTauriRuntime } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
 import { usePreferences } from './usePreferences'
 import { holidaySync } from './holidaySync'
+import { subscriptionGroups, subscriptionMonth } from './subscriptions'
+import { subscriptions, useSubscriptions } from './useSubscriptions'
 import type { AlmanacRecord } from '../../shared/almanac/types'
 import type { ClockSnapshot } from '../../shared/clock/types'
 
@@ -21,6 +23,7 @@ import {
   holidayOptions,
   classNames,
   formatDate,
+  formatHolidayRange,
   parseDate,
   calendarForDate,
   syncCalendarDate,
@@ -36,8 +39,11 @@ import {
 } from './calendar'
 import type { HolidayKey } from './calendar'
 
+type Menu = 'year' | 'month' | 'holiday' | 'subscriptions'
+
 export function CalendarApp(): React.ReactElement {
   const preferences = usePreferences()
+  const sources = useSubscriptions()
   const yearMenuRef = useRef<HTMLDivElement | null>(null)
   const yearScrollAnchorRef = useRef<{ height: number; top: number } | null>(
     null,
@@ -52,9 +58,8 @@ export function CalendarApp(): React.ReactElement {
   const selectedIsToday = selectedDateKey === todayKey
   const [selectedHoliday, setSelectedHoliday] = useState<HolidayKey>('all')
   const [statusMessage, setStatusMessage] = useState('')
-  const [yearMenuOpen, setYearMenuOpen] = useState(false)
-  const [monthMenuOpen, setMonthMenuOpen] = useState(false)
-  const [holidayMenuOpen, setHolidayMenuOpen] = useState(false)
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const yearMenuOpen = menu === 'year'
   const [yearWindow, setYearWindow] = useState({
     start: todayYear - 10,
     end: todayYear + 10,
@@ -63,11 +68,21 @@ export function CalendarApp(): React.ReactElement {
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
   const closeMenus = useCallback((): void => {
-    setYearMenuOpen(false)
-    setMonthMenuOpen(false)
-    setHolidayMenuOpen(false)
+    setMenu(null)
     yearScrollAnchorRef.current = null
   }, [])
+
+  function toggleMenu(next: Menu): void {
+    if (next === 'year' && !yearMenuOpen) ensureYearVisible(viewYear)
+    setMenu(menu === next ? null : next)
+  }
+
+  function manageSubscriptions(): void {
+    closeMenus()
+    void desktopApi.openSubscriptions().catch(() => {
+      setStatusMessage('无法打开订阅设置，请从托盘菜单打开设置。')
+    })
+  }
 
   useEffect(() => {
     // Hiding the native window does not unmount React. Reset transient UI on
@@ -104,6 +119,8 @@ export function CalendarApp(): React.ReactElement {
     let active = true
     const check = () => {
       if (document.visibilityState === 'hidden') return
+      subscriptions.reload()
+      void subscriptions.check()
       void holidaySync.check().then((data) => {
         if (active) setHolidayData(data)
       })
@@ -136,6 +153,14 @@ export function CalendarApp(): React.ReactElement {
   const days = useMemo(
     () => buildMonthDays(viewYear, viewMonth, holidayMap, parseDate(todayKey)),
     [holidayMap, todayKey, viewMonth, viewYear],
+  )
+  const { month: monthEvents, byDate } = useMemo(
+    () => subscriptionMonth(sources, days),
+    [sources, days],
+  )
+  const selectedGroups = useMemo(
+    () => subscriptionGroups(sources, selectedDateKey),
+    [sources, selectedDateKey],
   )
   const selected = useMemo(() => {
     const date = parseDate(selectedDateKey)
@@ -186,6 +211,7 @@ export function CalendarApp(): React.ReactElement {
   }, [yearWindow.start])
 
   function jumpToDate(today: string, selectedDate?: string): void {
+    closeMenus()
     setCalendar(calendarForDate(today, selectedDate))
     setSelectedHoliday('all')
     setStatusMessage('')
@@ -298,7 +324,7 @@ export function CalendarApp(): React.ReactElement {
     }
 
     setCalendar(calendarForDate(todayKey, range.startDate))
-    setStatusMessage(`${range.name}: ${range.startDate} - ${range.endDate}`)
+    setStatusMessage(`${range.name} · ${formatHolidayRange(range.startDate, range.endDate)}`)
 
     return true
   }
@@ -312,7 +338,7 @@ export function CalendarApp(): React.ReactElement {
 
   function changeYear(year: number): void {
     setCalendar({ ...calendar, viewYear: year })
-    setYearMenuOpen(false)
+    closeMenus()
 
     if (selectedHoliday !== 'all' && !jumpToHoliday(year, selectedHoliday)) {
       setStatusMessage(text.noHolidayData)
@@ -321,7 +347,7 @@ export function CalendarApp(): React.ReactElement {
 
   function changeMonthValue(month: number): void {
     setCalendar({ ...calendar, viewMonth: month })
-    setMonthMenuOpen(false)
+    closeMenus()
     setSelectedHoliday('all')
     setStatusMessage('')
   }
@@ -347,7 +373,7 @@ export function CalendarApp(): React.ReactElement {
 
   function changeHoliday(key: HolidayKey): void {
     setSelectedHoliday(key)
-    setHolidayMenuOpen(false)
+    closeMenus()
 
     if (key === 'all') {
       setStatusMessage('')
@@ -361,6 +387,7 @@ export function CalendarApp(): React.ReactElement {
 
   function changeMonth(delta: number): void {
     const next = addMonths(viewYear, viewMonth, delta)
+    closeMenus()
     setCalendar({ ...calendar, viewYear: next.year, viewMonth: next.month })
     setSelectedHoliday('all')
     setStatusMessage('')
@@ -384,14 +411,10 @@ export function CalendarApp(): React.ReactElement {
           >
             <div className="picker holiday-picker">
               <button
-                aria-expanded={holidayMenuOpen}
+                aria-expanded={menu === 'holiday'}
                 aria-label={text.allHolidays}
                 className="control picker-button holiday-control"
-                onClick={() => {
-                  setHolidayMenuOpen((open) => !open)
-                  setYearMenuOpen(false)
-                  setMonthMenuOpen(false)
-                }}
+                onClick={() => toggleMenu('holiday')}
               >
                 <span>
                   {holidayOptions.find(
@@ -400,7 +423,7 @@ export function CalendarApp(): React.ReactElement {
                 </span>
                 <span className="select-caret" aria-hidden="true" />
               </button>
-              {holidayMenuOpen && (
+              {menu === 'holiday' && (
                 <div className="picker-menu holiday-menu">
                   {holidayOptions.map((option) => {
                     const disabled =
@@ -432,6 +455,45 @@ export function CalendarApp(): React.ReactElement {
                 </div>
               )}
             </div>
+            <button
+              className="control subscription-control"
+              aria-expanded={sources.length ? menu === 'subscriptions' : undefined}
+              onClick={() => sources.length ? toggleMenu('subscriptions') : manageSubscriptions()}
+            >
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                <rect x="2.5" y="4" width="15" height="13.5" rx="2.5" />
+                <path d="M6 2.5v3m8-3v3M3 8h14m-7 2.5v4m-2-2h4" />
+              </svg>
+              订阅
+              {sources.length > 0 && <span className="select-caret" aria-hidden="true" />}
+            </button>
+            {menu === 'subscriptions' && (
+              <section className="picker-menu subscription-menu" aria-label="本月订阅">
+                <div className="subscription-heading">
+                  <strong>{viewMonth} 月订阅 · {monthEvents.length} 项</strong>
+                  <button className="control" onClick={manageSubscriptions}>管理订阅</button>
+                </div>
+                {sources.some((item) => item.enabled && item.error) && (
+                  <p>部分日历更新失败，正显示缓存。可在管理订阅中重试。</p>
+                )}
+                {!monthEvents.length && (
+                  <p>{sources.some((item) => item.enabled) ? '本月没有订阅节日' : '所有订阅均已隐藏'}</p>
+                )}
+                {monthEvents.map(({ name, title, color, startDate, endDate, jumpDate }, index) => (
+                  <button
+                    key={index}
+                    className="subscription-event"
+                    title={`${formatHolidayRange(startDate, endDate)} · ${title} · ${name}`}
+                    onClick={() => jumpToDate(todayKey, jumpDate)}
+                  >
+                    <time dateTime={jumpDate}>{Number(jumpDate.slice(-2))} 日</time>
+                    <span className="subscription-dot" style={{ backgroundColor: color }} />
+                    <span>{title}</span>
+                    <small>{name}</small>
+                  </button>
+                ))}
+              </section>
+            )}
           </div>
 
           <div
@@ -443,12 +505,7 @@ export function CalendarApp(): React.ReactElement {
                 aria-expanded={yearMenuOpen}
                 aria-label={text.year}
                 className="control year-picker-button"
-                onClick={() => {
-                  if (!yearMenuOpen) ensureYearVisible(viewYear)
-                  setYearMenuOpen((open) => !open)
-                  setMonthMenuOpen(false)
-                  setHolidayMenuOpen(false)
-                }}
+                onClick={() => toggleMenu('year')}
               >
                 <span>
                   {viewYear}
@@ -488,14 +545,10 @@ export function CalendarApp(): React.ReactElement {
             </button>
             <div className="picker">
               <button
-                aria-expanded={monthMenuOpen}
+                aria-expanded={menu === 'month'}
                 aria-label={text.month}
                 className="control picker-button control-month"
-                onClick={() => {
-                  setMonthMenuOpen((open) => !open)
-                  setYearMenuOpen(false)
-                  setHolidayMenuOpen(false)
-                }}
+                onClick={() => toggleMenu('month')}
               >
                 <span>
                   {viewMonth}
@@ -503,7 +556,7 @@ export function CalendarApp(): React.ReactElement {
                 </span>
                 <span className="select-caret" aria-hidden="true" />
               </button>
-              {monthMenuOpen && (
+              {menu === 'month' && (
                 <div className="picker-menu month-menu">
                   {monthOptions.map((month) => (
                     <button
@@ -549,14 +602,17 @@ export function CalendarApp(): React.ReactElement {
             ))}
           </div>
 
-          <div className="month-grid">
+          <div className={classNames('month-grid', byDate.size > 0 && 'has-subscriptions')}>
             {days.map((day) => {
               const isSelected = day.key === selectedDateKey
+              const events = byDate.get(day.key)
+              const titles = events?.map((event) => `${event.title}（${event.name}）`).join('、')
 
               return (
                 <button
                   key={day.key}
-                  aria-label={`${day.key} ${day.lunar}${day.badge ? ` ${badgeText(day.badge)}` : ''}`}
+                  aria-label={`${day.key} ${day.lunar}${day.badge ? ` ${badgeText(day.badge)}` : ''}${titles ? ' ' + titles : ''}`}
+                  title={titles}
                   aria-pressed={isSelected}
                   aria-current={day.isToday ? 'date' : undefined}
                   className={classNames(
@@ -577,6 +633,13 @@ export function CalendarApp(): React.ReactElement {
                   <span className="day-number">{day.day}</span>
                   {preferences.showLunar && (
                     <span className="lunar-text">{day.lunar}</span>
+                  )}
+                  {events && (
+                    <span className="day-dots" aria-hidden="true">
+                      {[...new Set(events.map((event) => event.color))].map((color) => (
+                        <span key={color} className="subscription-dot" style={{ backgroundColor: color }} />
+                      ))}
+                    </span>
                   )}
                 </button>
               )
@@ -605,6 +668,26 @@ export function CalendarApp(): React.ReactElement {
                       : '放假安排待公布 / 暂未收录'}
             </span>
           </div>
+          {selectedGroups.length > 0 && (
+            <section className="subscription-details" aria-label="当天订阅节日">
+              {selectedGroups.map(({ url, name, color, events }) => (
+                <div className="subscription-event" key={url}>
+                  <span className="subscription-dot" style={{ backgroundColor: color }} />
+                  <span>
+                    {events.map(({ title, startDate, endDate }, index) => (
+                      <React.Fragment key={index}>
+                        {index > 0 && '、'}{title}
+                        {startDate !== endDate && (
+                          <small> · {formatHolidayRange(startDate, endDate)}</small>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </span>
+                  <small>{name}</small>
+                </div>
+              ))}
+            </section>
+          )}
           {almanacRecord && (
             <>
               <div className="festival-links">

@@ -3,11 +3,13 @@ import { desktopApi, isTauriRuntime } from './api/desktop'
 import { text } from './calendar'
 import { savePreferences, type CalendarPreferences } from './preferences'
 import { usePreferences } from './usePreferences'
+import { SubscriptionSettings } from './SubscriptionSettings'
 import { version } from '../../../package.json'
 
-type SettingsPage = 'appearance' | 'almanac' | 'startup' | 'about'
+type SettingsPage = 'appearance' | 'subscriptions' | 'almanac' | 'startup' | 'about'
 const settingsPages: { id: SettingsPage; label: string; icon: string }[] = [
   { id: 'appearance', label: '个性化', icon: 'appearance' },
+  { id: 'subscriptions', label: '节日订阅', icon: 'subscriptions' },
   { id: 'almanac', label: '黄历服务', icon: 'calendar' },
   { id: 'startup', label: '启动项', icon: 'power' },
   { id: 'about', label: '关于', icon: 'info' },
@@ -31,6 +33,11 @@ function SettingsIcon({ name }: { name: string }): React.ReactElement {
           <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.5-3.3 1.5 1.5 0 0 1 1.2-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" />
           <path d="M7 10h.01M10 6h.01M15 6h.01M18 10h.01" />
         </>
+      ) : name === 'subscriptions' ? (
+        <>
+          <rect x="3" y="5" width="18" height="16" rx="3" />
+          <path d="M7 3v4m10-4v4M3 10h18m-9 3v5m-2.5-2.5h5" />
+        </>
       ) : name === 'power' ? (
         <>
           <path d="M12 3v8" />
@@ -52,7 +59,12 @@ function SettingsIcon({ name }: { name: string }): React.ReactElement {
 }
 
 export function SettingsApp(): React.ReactElement {
-  const [page, setPage] = useState<SettingsPage>('appearance')
+  const [page, setPage] = useState<SettingsPage>(() =>
+    new URLSearchParams(window.location.search).get('page') === 'subscriptions'
+      ? 'subscriptions'
+      : 'appearance',
+  )
+  const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
   const [preferenceMessage, setPreferenceMessage] = useState('')
   const [keyLoading, setKeyLoading] = useState(true)
@@ -70,6 +82,12 @@ export function SettingsApp(): React.ReactElement {
   const autostartRequest = useRef(0)
   const savingAutostart = useRef(false)
   const desktopRuntime = isTauriRuntime()
+  const preventClose = busy || autostartSaving || subscriptionBusy
+
+  useEffect(() => desktopApi.onShowSubscriptions(() => {
+    setKeyVisible(false)
+    setPage('subscriptions')
+  }), [])
 
   const refreshAutostart = useCallback(async (): Promise<void> => {
     if (!isTauriRuntime() || savingAutostart.current) return
@@ -229,7 +247,7 @@ export function SettingsApp(): React.ReactElement {
       <section className="settings-window">
         <aside className="settings-sidebar">
           <div className="settings-brand">
-            <img src="./date-icons/1.svg" alt="" />
+            <img src="./calendar-icon.svg" alt="" />
             <span>
               OpenCalendar<small>偏好设置</small>
             </span>
@@ -274,7 +292,6 @@ export function SettingsApp(): React.ReactElement {
               </button>
             ))}
           </nav>
-          <span className="settings-sidebar-caption">简单一点，从容每一天</span>
         </aside>
         <div className="settings-content">
           <header className="settings-page-header" data-tauri-drag-region>
@@ -286,7 +303,7 @@ export function SettingsApp(): React.ReactElement {
               className="settings-close-button"
               aria-label="关闭设置"
               title="关闭设置"
-              disabled={busy || autostartSaving}
+              disabled={preventClose}
               onClick={() => void closeSettings()}
             >
               <svg
@@ -309,8 +326,8 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'appearance'}
           >
             <div className="settings-intro">
-              <h2>让日历，更合你的习惯</h2>
-              <p>调整月历信息，保留你想看到的细节。</p>
+              <h2>月历显示</h2>
+              <p>选择要在日期旁显示的信息。</p>
             </div>
             <section
               className="settings-group settings-appearance-group"
@@ -318,7 +335,7 @@ export function SettingsApp(): React.ReactElement {
             >
               {(
                 [
-                  ['showLunar', '显示农历', '在日期下方显示农历、节日与节气'],
+                  ['showLunar', '显示农历', '在日期下方显示农历或内置节日名称'],
                   [
                     'showBadges',
                     '显示休班标记',
@@ -356,12 +373,19 @@ export function SettingsApp(): React.ReactElement {
           </div>
           <div
             className="settings-page"
+            id="settings-subscriptions"
+            hidden={page !== 'subscriptions'}
+          >
+            <SubscriptionSettings onBusyChange={setSubscriptionBusy} />
+          </div>
+          <div
+            className="settings-page"
             id="settings-startup"
             hidden={page !== 'startup'}
           >
             <div className="settings-intro">
-              <h2>随时，轻松查看日期</h2>
-              <p>让日历在登录后准备就绪。</p>
+              <h2>登录时启动</h2>
+              <p>从系统托盘打开日历，或右键查看菜单。</p>
             </div>
             <section
               className="settings-startup"
@@ -426,7 +450,7 @@ export function SettingsApp(): React.ReactElement {
             hidden={page !== 'almanac'}
           >
             <div className="settings-intro">
-              <h2>为日历添一份传统</h2>
+              <h2>每日黄历</h2>
               <p>连接黄历服务，查看每日宜忌与干支信息。</p>
             </div>
             <form
@@ -512,7 +536,7 @@ export function SettingsApp(): React.ReactElement {
           >
             <img
               className="settings-about-icon"
-              src="./date-icons/1.svg"
+              src="./calendar-icon.svg"
               alt="OpenCalendar 图标"
             />
             <h2>OpenCalendar</h2>
@@ -523,7 +547,7 @@ export function SettingsApp(): React.ReactElement {
             <div className="settings-feature-grid">
               {[
                 ['calendar', '农历月历', '公历与农历，一眼可见'],
-                ['calendar', '中国节假日', '放假、补班清晰标记'],
+                ['subscriptions', '节日订阅', '按地区或日历链接添加'],
                 ['info', '黄历宜忌', '按需连接黄历服务'],
                 ['power', '托盘常驻', '需要时，随手打开'],
               ].map(([icon, title, description]) => (
@@ -547,7 +571,7 @@ export function SettingsApp(): React.ReactElement {
             <button
               type="button"
               className="settings-button"
-              disabled={busy || autostartSaving}
+              disabled={preventClose}
               onClick={() => void closeSettings()}
             >
               {desktopRuntime ? '完成' : '返回日历'}

@@ -1,0 +1,225 @@
+.subscription-control,
+.subscription-heading,
+.subscription-row,
+.subscription-event,
+.subscription-actions,
+.subscription-colors {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.subscription-control {
+  gap: 5px;
+}
+.subscription-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.month-grid.has-subscriptions {
+  row-gap: 9px;
+  padding-bottom: 4px;
+}
+.day-dots {
+  position: absolute;
+  top: calc(100% + 3px);
+  display: flex;
+  gap: 2px;
+}
+.day-dots .subscription-dot {
+  width: 5px;
+  height: 5px;
+}
+.is-muted .day-dots {
+  opacity: 0.55;
+}
+.picker-menu.subscription-menu {
+  top: 100%;
+  left: 18px;
+  width: calc(100% - 36px);
+  max-height: 245px;
+  padding: 0 6px 6px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.subscription-heading {
+  justify-content: space-between;
+}
+.subscription-menu .subscription-heading {
+  position: sticky;
+  top: 0;
+  padding: 7px 6px 6px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--calendar-border);
+  background: var(--calendar-surface);
+  font-size: 12px;
+}
+.subscription-menu .subscription-heading button {
+  color: var(--calendar-blue);
+}
+.subscription-menu p {
+  color: var(--calendar-muted-text);
+  text-align: center;
+  font-size: 12px;
+}
+.subscription-event {
+  width: 100%;
+  padding-block: 4px;
+  color: var(--calendar-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+button.subscription-event {
+  min-height: 32px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  scroll-margin-top: 44px;
+}
+button.subscription-event:hover {
+  background: var(--calendar-muted-surface);
+}
+.subscription-event small,
+.subscription-event time {
+  color: var(--calendar-muted-text);
+  font-size: 11px;
+}
+.subscription-event time {
+  min-width: 30px;
+  text-align: right;
+}
+.subscription-event > small {
+  max-width: 38%;
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+}
+.subscription-details {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--calendar-surface);
+}
+.subscription-settings h2,
+.subscription-editor h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.subscription-settings h3 {
+  margin: 15px 0 6px 2px;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--calendar-muted-text);
+}
+.subscription-heading .settings-button {
+  color: var(--calendar-blue);
+  padding-inline: 9px;
+}
+.subscription-settings .settings-feedback,
+.subscription-editor .settings-feedback {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.subscription-list {
+  padding-inline: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--calendar-border);
+  background: #fafafb;
+}
+.subscription-settings > p + .subscription-list {
+  margin-top: 10px;
+}
+.subscription-row {
+  min-height: 37px;
+  padding-block: 6px;
+  gap: 10px;
+  font-size: 12px;
+}
+.subscription-row + .subscription-row {
+  border-top: 1px solid var(--calendar-border);
+}
+.subscription-name {
+  flex: 1;
+  min-width: 0;
+}
+.subscription-name strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  font-size: 13px;
+}
+.subscription-name small {
+  display: block;
+  color: var(--calendar-muted-text);
+  font-size: 11px;
+}
+.subscription-name .subscription-warning {
+  color: #a15a13;
+}
+.subscription-row .settings-text-button,
+.subscription-actions .settings-text-button {
+  margin: 0;
+  font-size: 12px;
+  padding-block: 3px;
+}
+.subscription-editor {
+  display: grid;
+  gap: 12px;
+  font-size: 12px;
+}
+.subscription-editor .settings-hint {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.subscription-editor .settings-field {
+  gap: 5px;
+}
+.subscription-editor .settings-input {
+  min-width: 0;
+  height: 32px;
+}
+.subscription-colors {
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 3px;
+}
+.subscription-colors button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.subscription-colors button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px white, 0 0 0 3.5px var(--calendar-blue);
+}
+.subscription-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.subscription-actions .remove-subscription {
+  color: #bf3342;
+}
+.subscription-actions .settings-text-button,
+.subscription-actions > span {
+  margin-right: auto;
+}
+@media (max-width: 480px) {
+  .subscription-heading,
+  .subscription-row {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .subscription-row .subscription-name {
+    min-width: 70px;
+  }
+}

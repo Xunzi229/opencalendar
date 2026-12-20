@@ -9,6 +9,7 @@ use std::{
 
 mod autostart;
 mod date_icon;
+mod subscription;
 mod tray_position;
 
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
@@ -292,7 +293,9 @@ fn main() {
       is_autostart_enabled,
       set_autostart_enabled,
       close_current_window,
+      open_subscriptions,
       report_calendar_size,
+      subscription::fetch_holiday_calendar,
       get_almanac
     ])
     .build(context)
@@ -376,7 +379,9 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
     .on_menu_event(move |app, event| match event.id.as_ref() {
       "show" => show_main_window(app),
       "hide" => hide_main_window(app),
-      "settings" => open_settings_window(app),
+      "settings" => {
+        let _ = open_settings_window(app, false);
+      }
       "quit" => app.exit(0),
       _ => {}
     })
@@ -428,20 +433,40 @@ fn hide_main_window(app: &AppHandle) {
   }
 }
 
-fn open_settings_window(app: &AppHandle) {
-  if let Some(window) = app.get_webview_window("settings") {
-    let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
-    prepare_popup_window(&window);
-    let _ = window.show();
-    let _ = window.set_focus();
-    return;
+// Windows 上从同步 IPC 命令创建 WebView2 窗口会阻塞事件循环。
+#[tauri::command]
+async fn open_subscriptions(window: WebviewWindow) -> Result<(), String> {
+  let app = window.app_handle();
+  open_settings_window(app, true).map_err(|error| error.to_string())?;
+  // 立即点击订阅时，日历还在失焦保护期内，不会自动收起。
+  if window.is_visible().unwrap_or(false) {
+    hide_main_window(app);
   }
+  Ok(())
+}
 
+fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<()> {
+  let window = if let Some(window) = app.get_webview_window("settings") {
+    if subscriptions {
+      window.emit("show-subscriptions", ())?;
+    }
+    window
+  } else {
+    build_settings_window(app, subscriptions)?
+  };
+  let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
+  prepare_popup_window(&window);
+  window.show()?;
+  window.set_focus()
+}
+
+fn build_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<WebviewWindow> {
+  let url = if subscriptions { "index.html?view=settings&page=subscriptions" } else { "index.html?view=settings" };
   #[allow(unused_mut)]
   let mut builder = WebviewWindowBuilder::new(
     app,
     "settings",
-    WebviewUrl::App("index.html?view=settings".into()),
+    WebviewUrl::App(url.into()),
   )
   .title("日历设置")
   .decorations(false)
@@ -461,12 +486,7 @@ fn open_settings_window(app: &AppHandle) {
     builder = builder.transparent(true);
   }
 
-  if let Ok(window) = builder.build() {
-    let _ = position_window_bottom_right(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
-    prepare_popup_window(&window);
-    let _ = window.show();
-    let _ = window.set_focus();
-  }
+  builder.build()
 }
 
 fn toggle_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {

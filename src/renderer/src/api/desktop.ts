@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
+import { appleCalendars } from '../subscriptions'
 import type {
   AlmanacRecord,
   AlmanacResult,
@@ -7,6 +8,9 @@ import type {
 import type { ClockSnapshot } from '../../../shared/clock/types'
 
 export interface DesktopApi {
+  fetchHolidayCalendar(url: string): Promise<string>
+  openSubscriptions(): Promise<void>
+  onShowSubscriptions(listener: () => void): () => void
   getAlmanac(date: string): Promise<AlmanacResult>
   getClockSnapshot(): Promise<ClockSnapshot>
   getApiKey(): Promise<string>
@@ -22,6 +26,7 @@ export interface DesktopApi {
 }
 
 const BROWSER_API_KEY = 'calendar.tianApiKey'
+const MAX_CALENDAR_BYTES = 2 * 1024 * 1024
 
 export function isTauriRuntime(): boolean {
   if (typeof window === 'undefined') {
@@ -70,6 +75,51 @@ function subscribe<T>(
 }
 
 const browserDesktopApi: DesktopApi = {
+  async openSubscriptions() {
+    window.location.assign('./?view=settings&page=subscriptions')
+  },
+  onShowSubscriptions() {
+    return () => {}
+  },
+  async fetchHolidayCalendar(url) {
+    if (import.meta.env.DEV && appleCalendars.some((item) => item.url === url)) {
+      url = new URL(url).pathname
+    }
+    const signal = AbortSignal.timeout(15000)
+    const failed = () => {
+      throw new Error(signal.aborted
+        ? '读取订阅超时，请稍后重试'
+        : '无法读取订阅，请检查地址或网络。跨域受限时请使用桌面端。')
+    }
+    const response = await fetch(url, {
+      signal,
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      redirect: 'error',
+      cache: 'no-store',
+    }).catch(failed)
+    if (!response.ok) throw new Error(`订阅源返回 HTTP ${response.status}`)
+    if (!response.body) throw new Error('订阅文件为空')
+    const reader = response.body.getReader()
+    const chunks: Uint8Array<ArrayBuffer>[] = []
+    let size = 0
+    while (true) {
+      const { done, value } = await reader.read().catch(failed)
+      if (done) break
+      size += value.byteLength
+      if (size > MAX_CALENDAR_BYTES) {
+        void reader.cancel()
+        throw new Error('订阅文件超过 2 MiB')
+      }
+      chunks.push(value)
+    }
+    const bytes = await new Blob(chunks).arrayBuffer()
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    } catch {
+      throw new Error('订阅文件需要使用 UTF-8 编码')
+    }
+  },
   async getAlmanac(): Promise<AlmanacResult> {
     return {
       record: null,
@@ -122,6 +172,17 @@ const browserDesktopApi: DesktopApi = {
 }
 
 const tauriDesktopApi: DesktopApi = {
+  openSubscriptions() {
+    return invoke('open_subscriptions')
+  },
+  onShowSubscriptions(listener) {
+    return subscribe<void>('show-subscriptions', listener)
+  },
+  async fetchHolidayCalendar(url) {
+    return invoke<string>('fetch_holiday_calendar', { url }).catch((message) => {
+      throw new Error(message)
+    })
+  },
   getAlmanac(date) {
     return invoke<AlmanacResult>('get_almanac', { date })
   },

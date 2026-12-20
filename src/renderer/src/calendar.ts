@@ -240,6 +240,16 @@ function parseDate(date: string): Date {
   return new Date(year, month - 1, day)
 }
 
+function formatHolidayRange(start: string, end: string): string {
+  const [year, month, day] = start.split('-').map(Number)
+  const [lastYear, lastMonth, lastDay] = end.split('-').map(Number)
+  if (year !== lastYear) return `${start} 至 ${end}`
+  const first = `${month}月${day}日`
+  if (start === end) return first
+  const nextMonth = month === lastMonth ? '' : `${lastMonth}月`
+  return `${first}至${nextMonth}${lastDay}日`
+}
+
 function calendarForDate(
   todayKey: string,
   selectedDateKey = todayKey,
@@ -435,6 +445,7 @@ export {
   holidayOptions,
   classNames,
   formatDate,
+  formatHolidayRange,
   parseDate,
   calendarForDate,
   syncCalendarDate,
