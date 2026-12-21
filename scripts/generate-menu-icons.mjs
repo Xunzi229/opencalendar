@@ -5,18 +5,14 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const icons = {
-  show: ['#ff696c', '#e32343', `
-    <rect x="3.5" y="4.5" width="9" height="8" rx="1.5" stroke-width="1.3"/>
-    <path d="M5.8 3.2V5M10.2 3.2V5M4 7H12" stroke-width="1.3"/>
-    <path d="M6 9.7H6.3M9 9.7H9.3"/>`],
-  settings: ['#98a7bc', '#4b586d', `
-    <path stroke="none" fill="#fff" fill-rule="evenodd" d="
-      M7 2.5H9L9.4 4L10 4.3L11.2 3.4L12.6 4.8L11.7 6L12 6.6L13.5 7
-      V9L12 9.4L11.7 10L12.6 11.2L11.2 12.6L10 11.7L9.4 12L9 13.5
-      H7L6.6 12L6 11.7L4.8 12.6L3.4 11.2L4.3 10L4 9.4L2.5 9
-      V7L4 6.6L4.3 6L3.4 4.8L4.8 3.4L6 4.3L6.6 4Z
-      M6 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0Z"/>`],
-  quit: ['#ff974c', '#eb4525', '<path d="M8 3V8M5.2 4.9a4.4 4.4 0 1 0 5.6 0"/>'],
+  show: `
+    <rect x="2.5" y="4.5" width="19" height="17" rx="3.5"/>
+    <path d="M7.5 2v5m9-5v5M3 10h18"/>
+    <circle cx="12" cy="15.75" r="2.25" fill="#e5484d" stroke="none"/>`,
+  settings: `
+    <circle cx="12" cy="12" r="3.5"/>
+    <path d="m10 2-.6 2.5-2.1 1.2-2.5-.6-2 3.5 1.8 1.9v3L2.8 15.4l2 3.5 2.5-.6 2.1 1.2.6 2.5h4l.6-2.5 2.1-1.2 2.5.6 2-3.5-1.8-1.9v-3l1.8-1.9-2-3.5-2.5.6-2.1-1.2L14 2Z"/>`,
+  quit: '<path d="M12 2v9M6 5.5a9 9 0 1 0 12 0"/>',
 }
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -26,13 +22,9 @@ mkdirSync(output, { recursive: true })
 const scratch = mkdtempSync(join(tmpdir(), 'opencalendar-menu-'))
 try {
   const source = join(scratch, 'icon.svg')
-  for (const [name, [top, bottom, glyph]] of Object.entries(icons)) {
-    writeFileSync(source, `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <linearGradient id="tile" x2="0" y2="1">
-    <stop stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/>
-  </linearGradient>
-  <rect width="16" height="16" rx="4" fill="url(#tile)"/>
-  <g fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${glyph}</g>
+  for (const [name, glyph] of Object.entries(icons)) {
+    writeFileSync(source, `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
+  <g fill="none" stroke="#727d92" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${glyph}</g>
 </svg>`)
     execFileSync(process.execPath, [cli, 'icon', source, '--output', scratch, '--png', '16'], { cwd: root, stdio: 'pipe' })
     copyFileSync(join(scratch, '16x16.png'), join(output, `${name}.png`))
