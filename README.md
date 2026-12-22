@@ -2,7 +2,7 @@
 
 常驻系统托盘或菜单栏的中文桌面日历，支持 Windows、macOS 和 Linux。点击图标就能查看农历、放假调休和下个假期倒计时。
 
-**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.9 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.9) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
+**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.10 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.10) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
 
 ## 界面示例
 
@@ -38,7 +38,7 @@
 ## 常用功能
 
 - **放假调休**　「休」标记放假，「班」标记补班。中国大陆放假安排离线可查，联网后自动更新。点击「数据来源」可查看通知出处。可在「设置 → 节日订阅」中关闭法定节假日。
-- **个性化**　在「设置 → 个性化」中切换周日或周一开头，也可以隐藏农历或休班标记，并搜索选择时区。
+- **个性化**　在「设置 → 个性化」中选择全局底色，默认的渐变玻璃跟随系统深浅色。还可以设置每周起始日和时区，隐藏农历或休班标记。
 - **节日订阅**　点击月历下方的「订阅」，选择地区或粘贴日历链接。点击带彩色圆点的日期即可查看节日。
 - **菜单栏时钟（macOS）**　在「设置 → 个性化 → 菜单栏显示」中自定义日期和时间格式，可精确到秒。
 - **黄历宜忌**　在「设置 → 黄历服务」中填入 TianAPI Key 即可开启。
