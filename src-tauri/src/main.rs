@@ -20,7 +20,6 @@ use serde::{Deserialize, Serialize};
 #[cfg(not(target_os = "windows"))]
 use tauri::LogicalPosition;
 use tauri::{
-  menu::{IconMenuItem, Menu, PredefinedMenuItem},
   Position,
   Rect,
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -263,7 +262,7 @@ fn main() {
   #[allow(unused_mut)]
   let mut app = tauri::Builder::default()
     .on_window_event(|window, event| {
-      if window.label() == "settings" && matches!(event, WindowEvent::Focused(false)) {
+      if matches!(window.label(), "settings" | "tray-menu") && matches!(event, WindowEvent::Focused(false)) {
         // WebView2 重建窗口时，旧的失焦通知可能在窗口重新获焦后才送达。
         #[cfg(target_os = "windows")]
         if window.is_focused().unwrap_or(false) {
@@ -328,6 +327,7 @@ fn main() {
       set_autostart_enabled,
       close_current_window,
       open_settings,
+      tray_menu_action,
       set_tray_appearance,
       set_tray_image,
       report_calendar_size,
@@ -417,7 +417,10 @@ fn initialize_database(path: &Path) -> Result<(), String> {
     .map_err(|error| error.to_string())
 }
 
-fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+// Linux 的 AppIndicator 不发送托盘点击事件，保留系统菜单。
+#[cfg(target_os = "linux")]
+fn native_tray_menu(app: &App) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+  use tauri::menu::{IconMenuItem, Menu, PredefinedMenuItem};
   let item = |id: &str, label: &str, png: &[u8]| {
     let icon = tauri::image::Image::from_bytes(png)?;
     IconMenuItem::with_id(app, id, label, true, Some(icon), None::<&str>)
@@ -426,34 +429,42 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   let settings = item("settings", "设置…", include_bytes!("../icons/menu/settings.png"))?;
   let quit = item("quit", "退出 OpenCalendar", include_bytes!("../icons/menu/quit.png"))?;
   let divider = PredefinedMenuItem::separator(app)?;
-  let menu = Menu::with_items(app, &[&show, &settings, &divider, &quit])?;
+  Menu::with_items(app, &[&show, &settings, &divider, &quit])
+}
+
+fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   let app_handle = app.handle().clone();
   let today = app.state::<Arc<AppState>>().tray_date.lock().unwrap().date;
   let icon = date_icon::for_day(today.day())?;
   let tray_builder = TrayIconBuilder::with_id("calendar-tray")
-    .menu(&menu)
     .show_menu_on_left_click(false)
     .icon(icon.clone())
     .tooltip(format!("日历 · {today}"));
 
+  #[cfg(target_os = "linux")]
+  let tray_builder = tray_builder
+    .menu(&native_tray_menu(app)?)
+    .on_menu_event(|app, event| handle_tray_action(app, event.id.as_ref()));
+
   tray_builder
-    .on_menu_event(move |app, event| match event.id.as_ref() {
-      "show" => show_main_window(app, None),
-      "settings" => {
-        let _ = open_settings_window(app, false);
-      }
-      "quit" => app.exit(0),
-      _ => {}
-    })
     .on_tray_icon_event(move |tray, event| {
-      if let TrayIconEvent::Click {
-        button: MouseButton::Left,
-        button_state: MouseButtonState::Up,
-        rect,
-        ..
-      } = event
-      {
-        toggle_main_window(tray.app_handle(), tray_anchor_from_rect(&rect));
+      let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, rect, .. } = event else {
+        return;
+      };
+      let app = tray.app_handle();
+      let anchor = tray_anchor_from_rect(&rect);
+      match button {
+        MouseButton::Left => toggle_main_window(app, anchor),
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        MouseButton::Right => {
+          let app = app.clone();
+          tauri::async_runtime::spawn_blocking(move || {
+            if let Err(error) = show_tray_menu(&app, anchor) {
+              eprintln!("无法打开托盘菜单: {error}");
+            }
+          });
+        }
+        _ => {}
       }
     })
     .build(app)?;
@@ -464,6 +475,38 @@ fn build_tray(app: &App) -> Result<(), Box<dyn std::error::Error>> {
   }
 
   Ok(())
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn show_tray_menu(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) -> tauri::Result<()> {
+  let size = (228.0, 144.0);
+  let window = match app.get_webview_window("tray-menu") {
+    Some(window) => window,
+    None => build_popup_window(app, "tray-menu", "OpenCalendar", "index.html?view=tray-menu", size)?,
+  };
+  *app.state::<Arc<AppState>>().tray_anchor.lock().unwrap() = anchor;
+  position_popup_window(&window, size)?;
+  window.show()?;
+  window.set_focus()
+}
+
+#[cfg_attr(target_os = "linux", tauri::command)]
+#[cfg_attr(not(target_os = "linux"), tauri::command(async))]
+fn tray_menu_action(window: WebviewWindow, action: String) -> Result<(), String> {
+  window.hide().map_err(|error| error.to_string())?;
+  handle_tray_action(window.app_handle(), &action);
+  Ok(())
+}
+
+fn handle_tray_action(app: &AppHandle, action: &str) {
+  match action {
+    "show" => show_main_window(app, None),
+    "settings" => {
+      let _ = open_settings_window(app, false);
+    }
+    "quit" => app.exit(0),
+    _ => {}
+  }
 }
 
 fn show_main_window(app: &AppHandle, anchor: Option<(f64, f64, f64, f64)>) {
@@ -508,33 +551,36 @@ fn open_settings(window: WebviewWindow, subscriptions: bool) -> Result<(), Strin
 }
 
 fn open_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<()> {
+  let size = (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64);
   let window = if let Some(window) = app.get_webview_window("settings") {
     if subscriptions {
       window.emit("show-subscriptions", ())?;
     }
     window
   } else {
-    build_settings_window(app, subscriptions)?
+    let url = if subscriptions { "index.html?view=settings&page=subscriptions" } else { "index.html?view=settings" };
+    build_popup_window(app, "settings", "日历设置", url, size)?
   };
-  let _ = position_popup_window(&window, (SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64));
+  let _ = position_popup_window(&window, size);
   // 从托盘菜单和月历进入设置都要先收起月历，不能依赖失焦事件。
   hide_main_window(app);
   window.show()?;
   window.set_focus()
 }
 
-fn build_settings_window(app: &AppHandle, subscriptions: bool) -> tauri::Result<WebviewWindow> {
-  let url = if subscriptions { "index.html?view=settings&page=subscriptions" } else { "index.html?view=settings" };
+fn build_popup_window(
+  app: &AppHandle, label: &str, title: &str, url: &str, size: (f64, f64),
+) -> tauri::Result<WebviewWindow> {
   #[allow(unused_mut)]
   let mut builder = WebviewWindowBuilder::new(
     app,
-    "settings",
+    label,
     WebviewUrl::App(url.into()),
   )
-  .title("日历设置")
+  .title(title)
   .decorations(false)
   .shadow(false)
-  .inner_size(SETTINGS_WINDOW_WIDTH as f64, SETTINGS_WINDOW_HEIGHT as f64)
+  .inner_size(size.0, size.1)
   .resizable(false)
   .minimizable(false)
   .maximizable(false)
