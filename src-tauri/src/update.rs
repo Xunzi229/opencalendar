@@ -1,4 +1,5 @@
 use std::{env, path::Path, process::Command, time::Duration};
+use tauri::utils::{config::BundleType, platform::bundle_type};
 
 const RELEASES: &str = "https://github.com/Xunzi229/opencalendar/releases";
 
@@ -39,11 +40,21 @@ pub fn open_update(version: String, download: bool) -> Result<(), String> {
 
 fn package_type() -> &'static str {
   match env::consts::OS {
+    "windows" => windows_package_type(bundle_type()),
     "linux" if env::var_os("APPIMAGE").is_some() => "appimage",
     "linux" if Path::new("/usr/bin/dpkg").exists() => "deb",
     "linux" if Path::new("/usr/bin/rpm").exists() => "rpm",
     "linux" => "appimage",
     os => os,
+  }
+}
+
+fn windows_package_type(bundle: Option<BundleType>) -> &'static str {
+  // Tauri 只给安装包内的程序写入打包类型，单独发布的 EXE 没有标记。
+  match bundle {
+    Some(BundleType::Nsis) => "nsis",
+    Some(BundleType::Msi) => "msi",
+    _ => "portable",
   }
 }
 
@@ -56,8 +67,11 @@ fn release_url(version: &str, download: bool, package: &str, arch: &str) -> Resu
     return Ok(format!("{RELEASES}/tag/v{version}"));
   }
   let suffix = match (package, arch) {
-    ("windows", "x86_64") => "Windows_x64-setup.exe",
-    ("windows", "aarch64") => "Windows_arm64-setup.exe",
+    ("portable", "x86_64") => "Windows_x64.exe",
+    ("portable", "aarch64") => "Windows_arm64.exe",
+    ("nsis", "x86_64") => "Windows_x64-setup.exe",
+    ("nsis", "aarch64") => "Windows_arm64-setup.exe",
+    ("msi", "x86_64") => "Windows_x64.msi",
     ("macos", "x86_64") => "macOS_x64.dmg",
     ("macos", "aarch64") => "macOS_aarch64.dmg",
     ("deb", "x86_64") => "Linux_amd64.deb",
@@ -76,13 +90,29 @@ mod tests {
   use super::*;
 
   #[test]
+  fn windows_updates_keep_the_running_package_format() {
+    for (bundle, arch, file) in [
+      (None, "x86_64", "Windows_x64.exe"),
+      (None, "aarch64", "Windows_arm64.exe"),
+      (Some(BundleType::Nsis), "x86_64", "Windows_x64-setup.exe"),
+      (Some(BundleType::Nsis), "aarch64", "Windows_arm64-setup.exe"),
+      (Some(BundleType::Msi), "x86_64", "Windows_x64.msi"),
+    ] {
+      assert_eq!(
+        release_url("0.2.9", true, windows_package_type(bundle), arch).unwrap(),
+        format!("{RELEASES}/download/v0.2.9/Calendar_0.2.9_{file}")
+      );
+    }
+    assert!(release_url("0.2.9", true, "msi", "aarch64").is_err());
+  }
+
+  #[test]
   fn links_to_stable_releases_and_matching_installers() {
     assert_eq!(
-      release_url("0.2.6", false, "windows", "x86_64").unwrap(),
+      release_url("0.2.6", false, "portable", "x86_64").unwrap(),
       "https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.6"
     );
     for (package, arch, file) in [
-      ("windows", "aarch64", "Windows_arm64-setup.exe"),
       ("macos", "x86_64", "macOS_x64.dmg"),
       ("deb", "aarch64", "Linux_arm64.deb"),
       ("rpm", "x86_64", "Linux_x86_64.rpm"),
@@ -93,7 +123,7 @@ mod tests {
         format!("{RELEASES}/download/v0.2.6/Calendar_0.2.6_{file}")
       );
     }
-    assert!(release_url("0.2.6", true, "windows", "x86").is_err());
+    assert!(release_url("0.2.6", true, "nsis", "x86").is_err());
   }
 
   #[test]

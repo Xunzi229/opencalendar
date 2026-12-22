@@ -43,7 +43,7 @@ export function UpdatePanel({ update, automatic, onToggle }: UpdatePanelProps) {
         <div>
           <strong role="status">{status}</strong>
           <p className="settings-hint">
-            {available && !result.failed ? '下载后请退出应用再安装'
+            {available && !result.failed ? '下载完成后，请先退出当前应用'
               : result.failed ? '请检查网络连接后重试'
               : result.date ? `上次检查 · ${result.date}` : '从 GitHub 获取最新正式版'}
           </p>
