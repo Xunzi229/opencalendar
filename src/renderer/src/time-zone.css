@@ -8,7 +8,7 @@
   height: 32px;
   padding: 0 112px 0 10px;
   border: 1px solid var(--glass-edge);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--settings-lens);
   box-shadow: var(--control-shadow);
   color: var(--calendar-text);
@@ -57,7 +57,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 9px;
-  border-radius: 8px;
+  border-radius: 14px;
   cursor: pointer;
 }
 #time-zone-list [role='option'] span:first-child {
@@ -70,7 +70,8 @@
   font-weight: 600;
 }
 #time-zone-list .is-active, #time-zone-list [role='option']:hover {
-  background: var(--calendar-blue-soft);
+  background: var(--settings-lens);
+  box-shadow: var(--control-shadow);
 }
 #time-zone-list [role='status'] {
   padding: 10px;

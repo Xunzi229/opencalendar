@@ -25,13 +25,15 @@ const clockHint = windows
     ? '菜单栏文字单行显示，自动适配系统外观。'
     : '能否显示取决于桌面面板。'
 
-export function TrayAppearance({ today, offsetMinutes, style, format, clock, clockFormat, background, foreground, onChange }: {
+export function TrayAppearance({ today, offsetMinutes, style, format, clock, clockFormat, windowBackground, dark, background, foreground, onChange }: {
   today: Date
   offsetMinutes?: number
   style: TrayStyle
   format: string
   clock: boolean
   clockFormat: string
+  windowBackground: string
+  dark: boolean
   background: string
   foreground: string
   onChange: (patch: Partial<CalendarPreferences>) => void
@@ -39,8 +41,14 @@ export function TrayAppearance({ today, offsetMinutes, style, format, clock, clo
   const ink = useTrayForeground(background, foreground)
   const options = useMemo(() => styles.map(([id, label]) => {
     if (mac && id !== 'original') return { id, label, text: trayPresetText(id, today) }
-    return { id, label, src: windows ? trayPreview(id, today, background, ink) : trayPreview(id, today) }
-  }), [today, background, ink])
+    if (windows && id !== 'original') {
+      const text = trayPresetText(id, today)
+      return { id, label, src: trayClockPreview(id === 'weekday' ? text.slice(1) : text, background, ink) }
+    }
+    const src = trayPreview(id, today, windowBackground, dark)
+      ?? new URL(`../../../src-tauri/icons/dates/${today.getDate()}.png`, import.meta.url).href
+    return { id, label, src }
+  }), [today, windowBackground, dark, background, ink])
   const selected = options.find(item => item.id === style)!
   const [now, setNow] = useState(() => new Date())
   const preview = useRef<HTMLDivElement>(null)

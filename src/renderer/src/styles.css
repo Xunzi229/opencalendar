@@ -10,7 +10,7 @@
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   color: var(--calendar-text);
-  color-scheme: light dark;
+  color-scheme: light;
   --window-corner-radius: 28px;
   --calendar-text: #1d2330;
   --calendar-muted-text: #596477;
@@ -23,49 +23,51 @@
   --calendar-blue: #0067cc;
   --calendar-blue-soft: #097fff16;
   --calendar-green: #137851;
-  --window-tint: rgba(245, 248, 253, .81);
-  --glass-window:
-    radial-gradient(ellipse at 0 0, #fff9, transparent 55%),
-    radial-gradient(ellipse at 100% 0, #d5e8ff70, transparent 50%),
-    radial-gradient(ellipse at 6% 104%, #d0e6ff7a, transparent 56%),
-    var(--window-tint);
-  --glass-card: #ffffff96;
-  --glass-edge: #ffffffdb;
-  --glass-shadow: 0 2px 6px #3048760a, 0 0 0 1px #3048760a, inset 0 1px 2px #ffffff75;
+  --window-tint: #f4f8ffc4;
+  --liquid-glint: #fff;
+  --liquid-glow: #ffffff9e;
+  --reflection: #82caff78;
+  --refraction: #a697ff6e;
+  --mint: #7be8e56b;
+  --glass-edge: #ffffffa3;
+  --glass-card: linear-gradient(155deg, #ffffffb0, #ffffff52 60%, #ffffff89);
+  --glass-shadow:
+    inset 0 1px 1px var(--liquid-glint), inset 0 -1px 1px var(--liquid-glow),
+    inset 0 0 0 1px var(--glass-edge), 0 4px 10px -3px #33447930, 0 1px 2px #17274512;
   --glass-hover: #ffffffde;
-  --menu-surface: #f9fbffe8;
   --field-surface: #ffffffb3;
   --nav-tint: #c5ddfa52;
   --switch-off: #818a9a65;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --calendar-text: #f3f5fa;
-    --calendar-muted-text: #b6c0d0;
-    --calendar-faded-text: #8793a5;
-    --calendar-border: #d2dfff24;
-    --calendar-surface: #282e39fa;
-    --calendar-muted-surface: #d3e5ff13;
-    --calendar-red: #ff7d88;
-    --calendar-red-soft: #ff5c7329;
-    --calendar-blue: #70baff;
-    --calendar-blue-soft: #3f9bff33;
-    --calendar-green: #62dca6;
-    --window-tint: rgba(24, 28, 37, .86);
-    --glass-window:
-      radial-gradient(ellipse at 100% 0, #476d9d3d, transparent 58%),
-      radial-gradient(ellipse at 0 104%, #485d8b38, transparent 56%),
-      var(--window-tint);
-    --glass-card: #ffffff10;
-    --glass-edge: #ffffff21;
-    --glass-shadow: 0 2px 6px #00000012, inset 0 1px 1px #ffffff08;
-    --glass-hover: #ffffff1d;
-    --menu-surface: #242935ee;
-    --field-surface: #0b101a40;
-    --nav-tint: #1822334d;
-    --switch-off: #a8b3c45c;
-  }
+:root[data-scheme='dark'] {
+  color-scheme: dark;
+  --calendar-text: #f3f5fa;
+  --calendar-muted-text: #b6c0d0;
+  --calendar-faded-text: #8793a5;
+  --calendar-border: #d2dfff24;
+  --calendar-surface: #282e39fa;
+  --calendar-muted-surface: #d3e5ff13;
+  --calendar-red: #ff7d88;
+  --calendar-red-soft: #ff5c7329;
+  --calendar-blue: #70baff;
+  --calendar-blue-soft: #3f9bff33;
+  --calendar-green: #62dca6;
+  --window-tint: #141a29de;
+  --liquid-glint: #ffffff59;
+  --liquid-glow: #ffffff1a;
+  --reflection: #226bcc82;
+  --refraction: #7450dc6b;
+  --mint: #21afaf42;
+  --glass-card: linear-gradient(155deg, #ffffff1f, #ffffff08 62%, #ffffff14);
+  --glass-edge: #ffffff18;
+  --glass-shadow:
+    inset 0 1px 1px #ffffff38, inset 0 -1px 1px var(--liquid-glow),
+    inset 0 0 0 1px var(--glass-edge), 0 5px 12px -3px #0004, 0 1px 2px #0002;
+  --glass-hover: #ffffff1d;
+  --field-surface: #0b101a40;
+  --nav-tint: #1822334d;
+  --switch-off: #a8b3c45c;
 }
 
 * {
@@ -124,21 +126,49 @@ svg {
   scrollbar-width: thin;
   opacity: 0;
 }
-.calendar-window, .settings-window {
+.calendar-window, .settings-window, .tray-menu {
+  --light-x: 22%;
+  --light-y: 0px;
+  --glass-tints:
+    radial-gradient(ellipse at 95% -6%, var(--reflection), transparent 54%),
+    radial-gradient(ellipse at 0 100%, var(--refraction), transparent 58%),
+    radial-gradient(ellipse at 96% 108%, var(--mint), transparent 49%);
+  --glass-gradient: var(--glass-tints), var(--window-tint);
+  --menu-surface: var(--window-color, var(--glass-tints), var(--calendar-surface));
+  --glass-window:
+    radial-gradient(ellipse 165px 130px at var(--light-x) var(--light-y), var(--liquid-glow), transparent),
+    var(--window-color, var(--glass-gradient));
+  --window-edge:
+    inset 0 0 0 1px var(--calendar-border), inset 0 2px 1px var(--liquid-glint),
+    inset 0 -2px 3px var(--liquid-glow), inset 2px 0 5px var(--glass-edge);
+  position: relative;
   width: 100%;
   overflow: hidden;
   border-radius: var(--window-corner-radius);
   background: var(--glass-window);
-  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  box-shadow: var(--window-edge);
   user-select: none;
   -webkit-user-select: none;
+}
+.calendar-window::after, .settings-window::after, .tray-menu::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  padding: 2px;
+  background: radial-gradient(120px at var(--light-x) var(--light-y), var(--liquid-glint), transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
 }
 [data-runtime='browser'] {
   background: linear-gradient(140deg, #96c2e8, #dcdcef 48%, #eed7ce) fixed;
 }
 [data-runtime='browser'] .calendar-window,
-[data-runtime='browser'] .settings-window {
-  box-shadow: inset 0 0 0 1px var(--glass-edge), 0 20px 60px #142b501f, 0 4px 12px #142b500e;
+[data-runtime='browser'] .settings-window,
+[data-runtime='browser'] .tray-menu {
+  box-shadow: var(--window-edge), 0 20px 60px #142b502b, 0 4px 12px #142b5014;
   -webkit-backdrop-filter: saturate(155%) blur(32px);
   backdrop-filter: saturate(155%) blur(32px);
 }
@@ -227,7 +257,12 @@ svg {
   width: 29px;
 }
 .month-navigation button:hover, .calendar-settings:hover {
-  background: var(--calendar-muted-surface);
+  background: var(--glass-card);
+  box-shadow: var(--glass-shadow);
+  color: var(--calendar-blue);
+}
+.month-navigation .today-button:hover {
+  color: var(--calendar-red);
 }
 .chevron, .select-caret {
   display: inline-block;
@@ -260,11 +295,11 @@ svg {
   scrollbar-width: thin;
   padding: 5px;
   border: 1px solid var(--glass-edge);
-  border-radius: 16px;
-  background: var(--menu-surface);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
-  box-shadow: 0 10px 30px #17264526, 0 0 0 1px var(--calendar-border);
+  border-radius: 19px;
+  background: linear-gradient(145deg, var(--liquid-glow), transparent 58%), var(--menu-surface);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  box-shadow: 0 10px 30px #17264529, var(--glass-shadow);
 }
 .year-menu {
   /* 插入更早年份后的滚动位置由年份菜单维护。 */
@@ -279,11 +314,12 @@ svg {
 .picker-option, .year-option {
   width: 100%;
   height: 30px;
-  border-radius: 10px;
+  border-radius: 14px;
   font-variant-numeric: tabular-nums;
 }
-.picker-option:hover:enabled, .year-option:hover {
-  background: var(--calendar-muted-surface);
+.picker-option:hover:enabled, .year-option:hover, button.subscription-event:hover {
+  background: var(--glass-card);
+  box-shadow: var(--glass-shadow);
 }
 .picker-option.is-active:enabled, .year-option.is-active {
   background: var(--calendar-red-soft);
@@ -321,7 +357,27 @@ svg {
   color: var(--calendar-red);
 }
 .month-grid {
+  --day-size: 44px;
   row-gap: 3px;
+}
+.calendar-body .month-grid {
+  position: relative;
+}
+.calendar-body .month-grid::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--day-size);
+  height: var(--day-size);
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(ellipse 62% 32% at 50% 0, var(--liquid-glint), transparent), var(--glass-card);
+  box-shadow: var(--glass-shadow);
+  opacity: 0;
+  transform: var(--day-position);
+}
+.calendar-body .month-grid:has(.day-cell:hover:not(.is-selected, .is-today))::before {
+  opacity: 1;
 }
 .day-cell {
   position: relative;
@@ -330,12 +386,9 @@ svg {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--day-size);
+  height: var(--day-size);
   border-radius: 50%;
-}
-button.day-cell:hover {
-  background-color: var(--glass-hover);
 }
 .day-number {
   font-size: 17px;
@@ -357,16 +410,18 @@ button.day-cell:hover {
   color: var(--calendar-faded-text);
 }
 .day-cell.is-today {
-  background: linear-gradient(145deg, #dc3144, #ce1937 74%);
-  box-shadow: 0 3px 9px #d31f4140, inset 0 1px 1px #ffffff6e;
+  background:
+    radial-gradient(ellipse 60% 24% at 43% 0, #ffffff85, transparent),
+    radial-gradient(circle at 28% 14%, #f43f51, #cd1539 70%, #ed3753);
+  box-shadow: 0 4px 10px -1px #da244c52, inset 0 1px 2px #ffffffdb, inset 0 -2px 3px #ff9aa68a;
   color: #fff;
 }
 .day-cell.is-today .lunar-text {
   color: inherit;
 }
 .day-cell.is-selected:not(.is-today) {
-  box-shadow: inset 0 0 0 1.5px var(--calendar-red);
-  background-color: var(--calendar-red-soft);
+  box-shadow: inset 0 0 0 1.5px var(--calendar-red), var(--glass-shadow);
+  background: var(--glass-card), var(--calendar-red-soft);
   color: var(--calendar-red);
 }
 .is-selected:not(.is-today) .lunar-text {
@@ -400,7 +455,10 @@ button.day-cell:hover {
 .detail-panel {
   margin: 0 14px;
   padding: 12px 15px;
-  border-radius: 18px;
+  border-radius: 21px;
+  background:
+    radial-gradient(ellipse 95px 34px at calc(var(--light-x) - 15px) 0, var(--liquid-glow), transparent),
+    var(--glass-card);
 }
 .selection-summary, .summary-lunar, .summary-festival, .countdown-line {
   display: flex;
@@ -490,9 +548,10 @@ button.day-cell:hover {
   font-weight: 500;
 }
 .calendar-footer .control:hover, .calendar-footer .control[aria-expanded='true'],
-.holiday-source summary:hover {
+.holiday-source summary:hover, .holiday-source[open] summary {
   color: var(--calendar-text);
   background: var(--glass-card);
+  box-shadow: var(--glass-shadow);
 }
 .calendar-tools .picker-menu {
   top: auto;
@@ -555,9 +614,8 @@ button.day-cell:hover {
   .month-navigation .arrow-button {
     width: 24px;
   }
-  .day-cell {
-    width: 38px;
-    height: 38px;
+  .month-grid {
+    --day-size: 38px;
   }
   .day-number {
     font-size: 15px;
@@ -572,55 +630,30 @@ button.day-cell:hover {
   display: grid;
 }
 .settings-window {
-  --glass-window:
-    radial-gradient(ellipse at 8% -5%, #fff, transparent 45%),
-    radial-gradient(ellipse at 94% 0, #b3dbffad, transparent 53%),
-    radial-gradient(ellipse at 8% 100%, #b5bcff94, transparent 52%),
-    radial-gradient(ellipse at 97% 106%, #a6eee878, transparent 44%),
-    var(--window-tint);
-  --glass-card: linear-gradient(125deg, #ffffffa8, #ffffff52 65%, #ffffff87);
-  --glass-edge: #ffffffb8;
-  --glass-shadow:
-    inset 1px 1px 1px #fffffff0, inset -1px -1px 1px #ffffff85,
-    0 1px 2px #20396613, 0 5px 13px -4px #38568126;
-  --settings-lens: linear-gradient(155deg, #ffffffb8, #ffffff68);
+  --settings-lens: var(--glass-card);
   --settings-action: #282936;
   --settings-action-text: #fff;
   --settings-toggle: #655acf;
   --calendar-blue: #5145ae;
   --calendar-blue-soft: #6253cc18;
-  --control-shadow: 0 1px 3px #20253d12, 0 0 0 1px #20253d0a;
+  --control-shadow: inset 0 1px 1px var(--liquid-glint), 0 1px 3px #18233d24;
   --settings-recess: inset 0 1px 3px #20365d21, 0 1px 1px var(--glass-edge);
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   height: 100dvh;
   min-height: 0;
 }
-@media (prefers-color-scheme: dark) {
-  .settings-window {
-    --glass-window:
-      radial-gradient(ellipse at 98% 0, #2e70b16e, transparent 55%),
-      radial-gradient(ellipse at 0 96%, #664cc46e, transparent 56%),
-      radial-gradient(ellipse at 98% 110%, #27b3b338, transparent 44%),
-      var(--window-tint);
-    --glass-card: linear-gradient(125deg, #ffffff1c, #ffffff09 65%, #ffffff13);
-    --glass-edge: #ffffff18;
-    --glass-shadow:
-      inset 1px 1px 1px #ffffff2b, inset -1px -1px 1px #ffffff12,
-      0 1px 2px #0002, 0 5px 13px -4px #0004;
-    --settings-lens: linear-gradient(155deg, #ffffff24, #ffffff12);
-    --settings-action: #ecedf7;
-    --settings-action-text: #202130;
-    --settings-toggle: #8476e6;
-    --calendar-blue: #d0caff;
-    --calendar-blue-soft: #afa5ff24;
-    --control-shadow: 0 1px 3px #0002, 0 0 0 1px #ffffff12;
-    --settings-recess: inset 0 1px 3px #0004, 0 1px 1px var(--glass-edge);
-  }
+:root[data-scheme='dark'] .settings-window {
+  --settings-action: #ecedf7;
+  --settings-action-text: #202130;
+  --settings-toggle: #8476e6;
+  --calendar-blue: #d0caff;
+  --calendar-blue-soft: #afa5ff24;
+  --settings-recess: inset 0 1px 3px #0004, 0 1px 1px var(--glass-edge);
 }
 .settings-sidebar {
   padding: 17px 10px;
-  background: linear-gradient(160deg, transparent, var(--nav-tint) 52%, transparent);
+  background: linear-gradient(160deg, transparent, var(--window-color, var(--nav-tint)) 52%, transparent);
   border-right: 1px solid var(--glass-edge);
   box-shadow: 1px 0 var(--calendar-border);
   overflow-y: auto;
@@ -651,7 +684,7 @@ button.day-cell:hover {
   line-height: 1;
   letter-spacing: 0;
   border-radius: 25%;
-  background: var(--calendar-surface);
+  background: var(--menu-surface);
   box-shadow: inset 0 0 0 1px var(--glass-edge), 0 2px 6px #2435551a, var(--control-shadow);
 }
 .settings-date-icon span {
@@ -674,8 +707,26 @@ button.day-cell:hover {
   color: var(--calendar-muted-text);
 }
 .settings-sidebar nav {
+  --nav-gap: 5px;
   display: grid;
-  gap: 5px;
+  position: relative;
+  isolation: isolate;
+  grid-auto-rows: 1fr;
+  gap: var(--nav-gap);
+}
+/* 选区跟随首行高度，窄窗口中图标和文字会分成两行。 */
+.settings-sidebar nav::before {
+  content: '';
+  position: absolute;
+  grid-row: 1 / 2;
+  inset: 0;
+  z-index: -1;
+  border-radius: 22px;
+  transform: translateY(calc(var(--page-index) * (100% + var(--nav-gap))));
+  background:
+    radial-gradient(ellipse 66px 28px at var(--light-x) 0, var(--liquid-glint), transparent),
+    var(--settings-lens);
+  box-shadow: var(--glass-shadow);
 }
 .settings-nav-item, .settings-intro, .settings-usage .settings-group > div {
   display: flex;
@@ -685,15 +736,14 @@ button.day-cell:hover {
 .settings-nav-item {
   width: 100%;
   padding: 8px 10px;
-  border-radius: 15px;
+  border-radius: 22px;
   font-weight: 500;
 }
 .settings-nav-item:hover {
   background-color: var(--calendar-muted-surface);
 }
 .settings-nav-item[aria-current='page'] {
-  background: var(--settings-lens);
-  box-shadow: var(--glass-shadow);
+  color: var(--calendar-blue);
   font-weight: 600;
 }
 .settings-content {
@@ -760,7 +810,7 @@ button.day-cell:hover {
 }
 .settings-group {
   padding: 16px;
-  border-radius: 19px;
+  border-radius: 22px;
 }
 .settings-toggle-row strong, .settings-key-label {
   font-size: 14px;
@@ -793,7 +843,7 @@ button.day-cell:hover {
 .settings-input {
   width: 100%;
   height: 36px;
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 0 11px;
   border: 1px solid var(--calendar-border);
   background: var(--field-surface);
@@ -801,14 +851,15 @@ button.day-cell:hover {
   font-size: 13px;
   box-shadow: var(--settings-recess);
 }
-.settings-input::placeholder {
+.settings-input::placeholder, .time-zone-picker input::placeholder {
   color: var(--calendar-muted-text);
   opacity: .8;
 }
-.settings-input:focus-visible {
+.settings-input:focus-visible, .time-zone-picker input:focus-visible {
   outline-offset: 0;
   outline-color: var(--calendar-blue);
-  box-shadow: 0 0 0 5px var(--calendar-blue-soft);
+  background-color: var(--field-surface);
+  box-shadow: var(--settings-recess), 0 0 0 4px var(--calendar-blue-soft);
 }
 .settings-actions {
   display: flex;
@@ -851,6 +902,10 @@ button.day-cell:hover {
   padding: 2px;
   border-radius: 12px;
   background: var(--switch-off);
+  box-shadow: var(--settings-recess);
+}
+.settings-button.primary, .settings-switch {
+  background-image: linear-gradient(165deg, #ffffff30, transparent 56%, #ffffff1f);
 }
 .settings-switch[aria-checked='true'] {
   background-color: var(--settings-toggle);
@@ -860,14 +915,20 @@ button.day-cell:hover {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px #19173533;
+  background: radial-gradient(circle at 38% 27%, #fff 22%, #f3f6ffdf 72%, #ffffffeb);
+  box-shadow: inset 0 0 0 1px #fff, 0 1px 3px #1b20454d;
 }
 .settings-switch[aria-checked='true'] > span {
   transform: translateX(16px);
 }
+#settings-appearance {
+  padding-bottom: 4px;
+}
+#settings-appearance .settings-footnote {
+  margin-top: 6px;
+}
 .settings-preview {
-  margin: 0 0 15px;
+  margin: 0 0 10px;
   padding: 0 4px;
 }
 .settings-preview figcaption {
@@ -918,9 +979,44 @@ button.day-cell:hover {
 .settings-preview .day-cell {
   margin: auto;
 }
+.window-background, .window-background [role='group'] {
+  flex-wrap: wrap;
+}
+.window-background [role='group'] {
+  display: flex;
+  gap: 11px;
+}
+.window-background button, .window-background label {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #16264c26, inset 0 2px 3px #ffffff80, 0 1px 3px #24325526;
+}
+.window-background button[aria-pressed='true'], .window-background label[data-custom='true'],
+.window-background label:focus-within {
+  outline: 2px solid var(--calendar-blue);
+  outline-offset: 2px;
+}
+.window-background label {
+  background: conic-gradient(#ff7185, #ffdc66, #57d7af, #61baff, #9d76ff, #ff7185);
+}
+.window-background input {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.settings-appearance-group {
+  padding-block: 12px;
+}
+.settings-appearance-group .settings-hint {
+  margin-top: 1px;
+  line-height: 1.4;
+}
 .settings-appearance-group .settings-toggle-row + .settings-toggle-row {
-  margin-top: 13px;
-  padding-top: 13px;
+  margin-top: 7px;
+  padding-top: 7px;
   border-top: 1px solid var(--calendar-border);
 }
 .holiday-setting {
@@ -1112,11 +1208,48 @@ button.day-cell:hover {
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .picker-menu, .year-menu, .settings-page:not([hidden]) {
+  .calendar-body .month-grid:hover::before {
+    transition: transform 185ms cubic-bezier(.2, 1.12, .35, 1), opacity 115ms ease;
+  }
+  .calendar-settings svg {
+    transition: transform 260ms cubic-bezier(.2, 1.15, .4, 1);
+  }
+  .calendar-settings:hover svg {
+    transform: rotate(30deg) scale(1.08);
+  }
+  .calendar-window button, .holiday-source summary {
+    transition: scale 175ms cubic-bezier(.22, 1.24, .35, 1), background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .calendar-window button:active:enabled, .holiday-source summary:active {
+    scale: .94;
+  }
+  .picker-menu, .year-menu {
+    transform-origin: top left;
+    animation: glass-open 185ms cubic-bezier(.16, 1, .3, 1);
+  }
+  .calendar-tools .picker-menu {
+    transform-origin: bottom left;
+  }
+  #time-zone-list {
+    transform-origin: top right;
+  }
+  .settings-page:not([hidden]) {
     animation: panel-fade-in 120ms ease-out;
   }
-  .select-caret, .settings-switch > span {
+  .select-caret {
     transition: transform 140ms ease-out;
+  }
+  .settings-sidebar nav::before, .settings-switch > span {
+    transition: transform 240ms cubic-bezier(.22, 1.14, .34, 1), scale 120ms ease-out;
+  }
+  .settings-sidebar nav:has([aria-current='page']:active)::before {
+    scale: .96 1;
+  }
+  .settings-switch:active:enabled > span {
+    scale: 1.17 .95;
+  }
+  .settings-input, .time-zone-picker input {
+    transition: box-shadow 160ms ease, background-color 160ms ease;
   }
   #settings-appearance {
     scroll-behavior: smooth;
@@ -1128,19 +1261,38 @@ button.day-cell:hover {
     transform: scale(.96);
   }
 }
+@keyframes glass-open {
+  from { opacity: .4; transform: scale(.93, .88); }
+}
 @media (prefers-reduced-motion: reduce) {
   button {
     transition: none;
   }
 }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root, .settings-window {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .calendar-window, .settings-window, .tray-menu {
+    --liquid-glint: transparent;
+    --liquid-glow: transparent;
+    --glass-shadow: 0 0 transparent;
+    --control-shadow: none;
+    --window-edge: inset 0 0 0 1px CanvasText;
     --settings-lens: Canvas;
     --glass-window: Canvas;
-    --glass-card: Canvas;
+    --glass-card: linear-gradient(Canvas, Canvas);
     --glass-edge: var(--calendar-border);
     --menu-surface: Canvas;
     --calendar-muted-text: CanvasText;
     --calendar-faded-text: CanvasText;
+  }
+  .calendar-body .month-grid::before {
+    display: none;
+  }
+  .settings-sidebar nav::before, .settings-button.primary, .settings-switch {
+    background-image: none;
+  }
+  .calendar-window button:hover, .holiday-source summary:hover,
+  .settings-nav-item[aria-current='page'], #time-zone-list .is-active, #time-zone-list [role='option']:hover {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
   }
 }

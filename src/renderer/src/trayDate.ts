@@ -47,20 +47,32 @@ export function isDarkColor(hex: string): boolean {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.196
 }
 
-function trayCanvas(background = '#fff') {
+function trayCanvas(background: string, dark = false) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d')!
   if (background) {
     ctx.beginPath()
-    ctx.roundRect(0, 0, 64, 64, 11)
+    ctx.roundRect(0, 0, 64, 64, 8)
     ctx.clip()
-    ctx.fillStyle = background
+    if (background === 'glass') {
+      const gradient = ctx.createLinearGradient(0, 0, 64, 64)
+      gradient.addColorStop(0, dark ? '#435a78' : '#ffffff')
+      gradient.addColorStop(.4, dark ? '#203659' : '#d2ebff')
+      gradient.addColorStop(.7, dark ? '#342b58' : '#ded9ff')
+      gradient.addColorStop(1, dark ? '#19494f' : '#bdf4f1')
+      ctx.fillStyle = gradient
+    } else {
+      ctx.fillStyle = background
+    }
     ctx.fillRect(0, 0, 64, 64)
+    ctx.strokeStyle = dark ? '#ffffff44' : '#ffffffa6'
+    ctx.lineWidth = 4
+    ctx.stroke()
   }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = '#15161a'
+  ctx.fillStyle = dark ? '#ffffff' : '#15161a'
   return ctx
 }
 
@@ -80,31 +92,32 @@ export function trayPresetText(style: Exclude<TrayStyle, 'original'>, date: Date
   return formatTrayDate({ day: 'D', monthDay: 'M/D', weekday: 'ddd' }[style], date)
 }
 
-export function trayPreview(style: TrayStyle, date: Date, background?: string, foreground = '#15161a'): string {
+export function trayPreview(style: TrayStyle, date: Date, background: string, dark: boolean): string | null {
+  // 浅色玻璃用原生日期图标，系统可在窗口隐藏时直接换日。
+  if (style === 'original' && background === 'glass' && !dark) return null
   const day = String(date.getDate())
+  const ctx = trayCanvas(background, dark)
   if (style === 'original') {
-    return new URL(`../../../src-tauri/icons/dates/${day}.png`, import.meta.url).href
-  }
-  if (background !== undefined) {
-    const text = style === 'monthDay' ? formatTrayDate('M/D', date)
-      : style === 'weekday' ? weekdays[date.getDay()] : day
-    return trayClockPreview(text, background, foreground)
-  }
-
-  const ctx = trayCanvas()
-  if (style === 'monthDay') {
+    ctx.save()
+    ctx.fillStyle = '#e5484d'
+    ctx.fillRect(0, 0, 64, 10)
+    ctx.restore()
+    ctx.font = 'bold 50px Arial, sans-serif'
+    ctx.fillText(day, 32, 39, 59)
+  } else if (style === 'monthDay') {
     // 托盘缩小到 16px 后，分两行比横排的 12/31 更清楚。
+    ctx.save()
     ctx.fillStyle = '#ce2441'
     ctx.fillRect(0, 0, 64, 29)
     ctx.fillStyle = '#fff'
     ctx.font = 'bold 28px Arial, sans-serif'
     ctx.fillText(String(date.getMonth() + 1), 32, 16)
-    ctx.fillStyle = '#15161a'
+    ctx.restore()
     ctx.font = 'bold 35px Arial, sans-serif'
     ctx.fillText(day, 32, 48)
   } else if (style === 'weekday') {
     ctx.font = 'bold 53px "Microsoft YaHei", "PingFang SC", sans-serif'
-    if (date.getDay() === 0 || date.getDay() === 6) ctx.fillStyle = '#ce2441'
+    if (date.getDay() === 0 || date.getDay() === 6) ctx.fillStyle = dark ? '#ff929c' : '#ce2441'
     ctx.fillText(weekdays[date.getDay()], 32, 34)
   } else {
     ctx.font = 'bold 51px Arial, sans-serif'

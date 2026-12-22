@@ -8,8 +8,9 @@ import React, {
 } from 'react'
 import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/desktop'
 import { attachPopupAnimation } from './popupAnimation'
+import { glassLight } from './glassLight'
 import { DayLabel } from './DayLabel'
-import { useHolidayData, usePreferences, useTrayForeground } from './usePreferences'
+import { useHolidayData, usePreferences } from './usePreferences'
 import { useUpdate } from './useUpdate'
 import { formatTrayDate, trayClockPattern, trayPresetText, trayPreview } from './trayDate'
 import type { HolidaySnapshot } from './holidaySync'
@@ -85,34 +86,21 @@ export function CalendarApp(): React.ReactElement {
   const almanacRecord = loadedAlmanac?.date === selectedDateKey ? loadedAlmanac : null
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
-  const { trayStyle, trayFormat, trayClock, trayClockFormat, trayBackground, trayForeground } = preferences
-  const ink = useTrayForeground(trayBackground, trayForeground)
-  const customTray = useRef(false)
+  const { trayStyle, trayFormat, trayClock, trayClockFormat, windowBackground, dark } = preferences
   useEffect(() => {
     if (!isTauriRuntime()) return
-    // 默认图标由原生端随日期更新，仅从自定义切回时需要主动恢复。
-    const custom = offsetMinutes !== undefined ||
-      (supportsTrayAppearance && (trayClock || trayStyle !== 'original' || !!trayFormat))
-    if (!custom && !customTray.current) return
-    customTray.current = custom
     const date = parseDate(todayKey)
-    const pattern = trayClock ? trayClockPattern(trayClockFormat, date) : null
-    const failed = () => {
+    const style = supportsTrayAppearance ? trayStyle : 'original'
+    const mac = navigator.userAgent.includes('Macintosh')
+    const pattern = supportsTrayAppearance && trayClock ? trayClockPattern(trayClockFormat, date)
+      : mac && style !== 'original' ? trayPresetText(style, date) : null
+    const tooltip = supportsTrayAppearance
+      ? formatTrayDate(trayFormat, new Date(), offsetMinutes) : formatTrayDate('', date)
+    const icon = mac && pattern ? null : trayPreview(style, date, windowBackground, dark)
+    void desktopApi.setTrayAppearance(icon, tooltip, pattern, offsetMinutes).catch(() => {
       setStatusMessage('托盘图标更新失败，请在个性化设置中重试。')
-    }
-    if (!supportsTrayAppearance) {
-      void desktopApi.setTrayAppearance(null, formatTrayDate('', date), null, offsetMinutes).catch(failed)
-      return
-    }
-    const tooltip = formatTrayDate(trayFormat, new Date(), offsetMinutes)
-    if (navigator.userAgent.includes('Macintosh')) {
-      const preset = trayStyle === 'original' ? null : trayPresetText(trayStyle, date)
-      void desktopApi.setTrayAppearance(null, tooltip, pattern ?? preset, offsetMinutes).catch(failed)
-      return
-    }
-    const icon = trayStyle === 'original' ? null : trayPreview(trayStyle, date, undefined, ink)
-    void desktopApi.setTrayAppearance(icon, tooltip, pattern, offsetMinutes).catch(failed)
-  }, [todayKey, offsetMinutes, trayStyle, trayFormat, trayClock, trayClockFormat, ink])
+    })
+  }, [todayKey, offsetMinutes, trayStyle, trayFormat, trayClock, trayClockFormat, windowBackground, dark])
 
   const closeMenus = useCallback((): void => {
     setMenu(null)
@@ -490,7 +478,7 @@ export function CalendarApp(): React.ReactElement {
       }}
       onClick={closeMenus}
     >
-      <section ref={calendarWindowRef} className="calendar-window">
+      <section ref={calendarWindowRef} className="calendar-window" {...glassLight}>
         <header className="toolbar" aria-label="日历导航">
           <div
             className="month-title"
@@ -632,6 +620,9 @@ export function CalendarApp(): React.ReactElement {
                   aria-pressed={isSelected}
                   aria-current={day.isToday ? 'date' : undefined}
                   tabIndex={day.key === tabDay ? 0 : -1}
+                  onPointerEnter={({ currentTarget: cell }) => {
+                    cell.parentElement!.style.setProperty('--day-position', `translate(${cell.offsetLeft}px, ${cell.offsetTop}px)`)
+                  }}
                   onFocus={() => setFocusedDay(day.key)}
                   onBlur={() => setFocusedDay(undefined)}
                   onKeyDown={(event) => moveDayFocus(event, index)}

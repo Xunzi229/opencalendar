@@ -47,14 +47,22 @@ try {
     const svg = base.replace(/<g fill="url\(#ink\)">[\s\S]*?<\/g>/, mark)
     const path = join(publicDir, `${day}.svg`)
     writeFileSync(path, svg)
-    // The tray is usually only 16–22px. A flat tile and large, dark numerals
-    // stay legible there; keep the decorative calendar for the app header.
+    // Keep the glass highlights behind the numerals legible at 16–22px.
     const trayPaths = chars.map((n, i) =>
       `<path transform="translate(${chars.length === 1 ? 10 : 3 + i * 14} 10)" d="${trayDigits[Number(n)]}"/>`
     ).join('')
     const traySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
   <title>日历 · ${day}日</title>
-  <rect width="32" height="32" rx="4" fill="#ffffff"/>
+  <defs>
+    <linearGradient id="glass" x2="100%" y2="100%">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".4" stop-color="#d2ebff"/>
+      <stop offset=".7" stop-color="#ded9ff"/>
+      <stop offset="1" stop-color="#bdf4f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="4" fill="url(#glass)"/>
+  <rect x=".5" y=".5" width="31" height="31" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".65"/>
   <path d="M4 0H28Q32 0 32 4V5H0V4Q0 0 4 0Z" fill="#e5484d"/>
   <g fill="none" stroke="#15161a" stroke-width="2.8" stroke-linejoin="round">${trayPaths}</g>
 </svg>`

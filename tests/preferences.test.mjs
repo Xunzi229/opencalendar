@@ -19,6 +19,7 @@ const { parsePreferences, readPreferences, savePreferences, preferencesKey } =
   )
 
 const defaults = {
+  windowBackground: 'glass',
   timeZone: '',
   holidaysEnabled: true,
   removedAppleCalendarUrls: [],
@@ -33,6 +34,14 @@ const defaults = {
   trayBackground: '',
   trayForeground: '',
 }
+
+test('全局底色默认渐变玻璃，保留已选纯白、自定义颜色和托盘设置', () => {
+  for (const windowBackground of ['#ffffff', '#112b4f', 'glass']) {
+    const raw = JSON.stringify({ windowBackground, trayBackground: '#fedcba' })
+    assert.deepEqual(parsePreferences(raw), { ...defaults, windowBackground, trayBackground: '#fedcba' })
+  }
+  assert.equal(parsePreferences('{"windowBackground":"invalid"}').windowBackground, 'glass')
+})
 
 test('已移除的 Apple 预设只接受字符串数组，无效数据不影响其他偏好', () => {
   const url = 'https://calendars.icloud.com/holidays/jp_ja.ics'
@@ -131,6 +140,7 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
   }
   try {
     const tray = {
+      windowBackground: '#e2fbff',
       trayStyle: 'monthDay',
       trayFormat: 'M月D日 ddd',
       trayClock: true,

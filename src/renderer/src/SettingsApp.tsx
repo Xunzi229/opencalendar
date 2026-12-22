@@ -3,8 +3,9 @@ import { desktopApi, isTauriRuntime, supportsTrayAppearance } from './api/deskto
 import { buildMonthDays, buildHolidayMap, calendarClock, classNames, parseDate, text, weekDaysFor } from './calendar'
 import { formatTrayDate } from './trayDate'
 import { SettingsIcon, type SettingsIconName } from './SettingsIcon'
+import { glassLight } from './glassLight'
 import { DayLabel } from './DayLabel'
-import { savePreferences, type CalendarPreferences } from './preferences'
+import { defaultPreferences, savePreferences, type CalendarPreferences } from './preferences'
 import { useHolidayData, usePreferences } from './usePreferences'
 import { TimeZoneSetting } from './TimeZoneSetting'
 import { useUpdate } from './useUpdate'
@@ -22,14 +23,25 @@ const settingsPages: { id: SettingsPage; label: string; icon: SettingsIconName }
   { id: 'about', label: '关于', icon: 'info' },
 ]
 
+const windowColors = [
+  ['#ffffff', '纯白'],
+  ['#e0efff', '雾蓝'],
+  ['#dcf5eb', '薄荷绿'],
+  ['#fce6ed', '浅粉'],
+  ['#202534', '深灰蓝'],
+  [defaultPreferences.windowBackground, '渐变玻璃（默认，跟随系统深浅色）'],
+] as const
+
 export function SettingsApp(): React.ReactElement {
   const [page, setPage] = useState<SettingsPage>(() =>
     new URLSearchParams(window.location.search).get('page') === 'subscriptions'
       ? 'subscriptions'
       : 'appearance',
   )
+  const pageIndex = settingsPages.findIndex(item => item.id === page)
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
+  const { windowBackground } = preferences
   const { timeZone, holidaysEnabled } = preferences
   const holidaySource = useHolidayData(holidaysEnabled)
   const update = useUpdate()
@@ -247,7 +259,7 @@ export function SettingsApp(): React.ReactElement {
 
   return (
     <main className="settings-shell">
-      <section className="settings-window">
+      <section className="settings-window" {...glassLight}>
         <aside className="settings-sidebar">
           <div className="settings-brand" data-tauri-drag-region>
             {dateIcon}
@@ -257,6 +269,7 @@ export function SettingsApp(): React.ReactElement {
           </div>
           <nav
             aria-label="设置分类"
+            style={{ '--page-index': pageIndex } as React.CSSProperties}
             onKeyDown={(event) => {
               const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End']
               if (!keys.includes(event.key)) return
@@ -298,7 +311,7 @@ export function SettingsApp(): React.ReactElement {
         <div className="settings-content">
           <header className="settings-page-header" data-tauri-drag-region>
             <h1 data-tauri-drag-region>
-              {settingsPages.find((item) => item.id === page)?.label}
+              {settingsPages[pageIndex].label}
             </h1>
             <button
               type="button"
@@ -371,6 +384,30 @@ export function SettingsApp(): React.ReactElement {
                 offsetMinutes={clock.offsetMinutes}
                 onChange={value => updatePreference({ timeZone: value })}
               />
+              <div className="settings-toggle-row window-background">
+                <strong id="window-background-label">全局底色</strong>
+                <div role="group" aria-labelledby="window-background-label">
+                  {windowColors.map(([color, name]) => (
+                    <button
+                      type="button"
+                      key={color}
+                      title={name}
+                      aria-label={name}
+                      aria-pressed={windowBackground === color}
+                      style={{ background: color === 'glass' ? 'var(--glass-gradient)' : color }}
+                      onClick={() => updatePreference({ windowBackground: color })}
+                    />
+                  ))}
+                  <label title="自定义底色" data-custom={!windowColors.some(([color]) => color === windowBackground)}>
+                    <input
+                      type="color"
+                      aria-label="自定义底色"
+                      value={windowBackground === 'glass' ? '#ffffff' : windowBackground}
+                      onChange={event => updatePreference({ windowBackground: event.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
               {(
                 [
                   ['showLunar', '显示农历', '在日期下方显示农历或内置节日名称'],
@@ -411,13 +448,15 @@ export function SettingsApp(): React.ReactElement {
                 format={preferences.trayFormat}
                 clock={preferences.trayClock}
                 clockFormat={preferences.trayClockFormat}
+                windowBackground={windowBackground}
+                dark={preferences.dark}
                 background={preferences.trayBackground}
                 foreground={preferences.trayForeground}
                 onChange={updatePreference}
               />
             )}
             <p className="settings-footnote" role="status">
-              {preferenceMessage || '更改会自动保存，并同步到月历。'}
+              {preferenceMessage || '更改会自动保存，并同步到月历和菜单栏。'}
             </p>
           </div>
           <div

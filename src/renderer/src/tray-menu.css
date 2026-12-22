@@ -5,42 +5,11 @@
 }
 [data-runtime='browser'] .tray-menu {
   width: 228px;
-  filter: drop-shadow(0 14px 22px #17264c35);
 }
 
 .tray-menu {
-  --light-x: 30%;
-  --light-y: 0px;
-  --shine: #ffffffad;
-  --glint: #fff;
-  --lens: #ffffff61;
-  --reflection: #80c6ff54;
-  --refraction: #a898ff4d;
-  position: relative;
   isolation: isolate;
-  overflow: hidden;
-  border-radius: var(--window-corner-radius);
   padding: 8px;
-  user-select: none;
-  -webkit-user-select: none;
-  background:
-    radial-gradient(ellipse 128px 92px at var(--light-x) var(--light-y), var(--shine), transparent),
-    radial-gradient(ellipse at 100% 0, var(--reflection), transparent 70%),
-    radial-gradient(ellipse at 4% 105%, var(--refraction), transparent 65%),
-    var(--window-tint);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
-  backdrop-filter: blur(24px) saturate(165%);
-  box-shadow: inset 0 0 0 1px var(--calendar-border), inset 0 2px 1px var(--glint),
-    inset 0 -2px 3px var(--shine), inset 2px 0 5px var(--glass-edge);
-}
-@media (prefers-color-scheme: dark) {
-  .tray-menu {
-    --shine: #ffffff1f;
-    --glint: #ffffff65;
-    --lens: #ffffff15;
-    --reflection: #328ce768;
-    --refraction: #795bec60;
-  }
 }
 .tray-menu:focus, .tray-menu button:focus {
   outline: none;
@@ -55,11 +24,9 @@
   opacity: 0;
   transform: translateY(var(--row-y, 8px));
   background:
-    radial-gradient(ellipse 58px 26px at calc(var(--light-x) - 8px) 0, var(--glint), transparent),
-    linear-gradient(170deg, var(--shine), transparent 56%, var(--lens)),
-    var(--lens);
-  box-shadow: inset 0 1px 1px var(--glint), inset 0 -1px 1px var(--shine),
-    inset 0 0 0 1px var(--glass-edge), 0 3px 8px #223a701c, 0 1px 2px #15244612;
+    radial-gradient(ellipse 58px 26px at calc(var(--light-x) - 8px) 0, var(--liquid-glint), transparent),
+    var(--glass-card);
+  box-shadow: var(--glass-shadow);
 }
 .tray-menu:has(button:focus)::before {
   opacity: 1;

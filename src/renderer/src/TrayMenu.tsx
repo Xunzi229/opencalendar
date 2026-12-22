@@ -1,9 +1,9 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauriRuntime } from './api/desktop'
+import { glassLight } from './glassLight'
+import { usePreferences } from './usePreferences'
 import './tray-menu.css'
-
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 const items = [
   { id: 'show', label: '显示日历', icon: <>
@@ -29,6 +29,7 @@ function select(action: typeof items[number]['id'] | 'dismiss') {
 }
 
 export function TrayMenu() {
+  usePreferences()
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const reset = () => {
@@ -63,14 +64,12 @@ export function TrayMenu() {
     <div ref={menu} className="tray-menu" role="menu" aria-label="OpenCalendar" tabIndex={-1}
       onKeyDown={navigate}
       onContextMenu={event => event.preventDefault()}
-      onPointerLeave={event => event.currentTarget.focus()}
+      onPointerLeave={event => {
+        glassLight.onPointerLeave(event)
+        event.currentTarget.focus()
+      }}
       onPointerMove={event => {
-        const panel = event.currentTarget
-        if (!reducedMotion.matches) {
-          const bounds = panel.getBoundingClientRect()
-          panel.style.setProperty('--light-x', `${event.clientX - bounds.left}px`)
-          panel.style.setProperty('--light-y', `${event.clientY - bounds.top}px`)
-        }
+        glassLight.onPointerMove(event)
         if (event.target instanceof HTMLElement && event.target !== document.activeElement) {
           event.target.focus()
         }

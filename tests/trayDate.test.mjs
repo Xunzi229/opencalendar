@@ -13,9 +13,13 @@ const { outputText } = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 })
-const { formatTrayDate, trayClockPattern, isDarkColor, trayPresetText } = await import(
+const { formatTrayDate, trayClockPattern, isDarkColor, trayPresetText, trayPreview } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 )
+
+test('恢复浅色渐变玻璃后，菜单栏原始样式交还原生日期图标', () => {
+  assert.equal(trayPreview('original', new Date(2026, 0, 4), 'glass', false), null)
+})
 
 test('菜单栏时间预览使用所选时区的日期、星期和时分秒', () => {
   const instant = new Date('2026-12-31T19:00:42Z')

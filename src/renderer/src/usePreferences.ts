@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { preferencesKey, readPreferences } from './preferences'
 import { isDarkColor } from './trayDate'
 
@@ -10,20 +10,34 @@ export function useHolidayData(enabled: boolean) {
   return enabled ? data : null
 }
 
-export function useTrayForeground(background: string, foreground: string) {
+function useDarkSurface(background: string) {
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => {
+    if (background) return
     const theme = window.matchMedia('(prefers-color-scheme: dark)')
     const refresh = () => setDark(theme.matches)
+    refresh()
     theme.addEventListener('change', refresh)
     return () => theme.removeEventListener('change', refresh)
-  }, [])
-  const darkSurface = background ? isDarkColor(background) : dark
-  return foreground || (darkSurface ? '#ffffff' : '#15161a')
+  }, [background])
+  return background ? isDarkColor(background) : dark
+}
+
+export function useTrayForeground(background: string, foreground: string) {
+  const dark = useDarkSurface(background)
+  return foreground || (dark ? '#ffffff' : '#15161a')
 }
 
 export function usePreferences() {
   const [preferences, setPreferences] = useState(readPreferences)
+  const color = preferences.windowBackground === 'glass' ? '' : preferences.windowBackground
+  const dark = useDarkSurface(color)
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.scheme = dark ? 'dark' : 'light'
+    root.style.setProperty('--window-color', color)
+  }, [color, dark])
+
   useEffect(() => {
     const refresh = () => setPreferences(readPreferences())
     const onStorage = (event: StorageEvent) => {
@@ -40,5 +54,5 @@ export function usePreferences() {
       window.removeEventListener('focus', refresh)
     }
   }, [])
-  return preferences
+  return { ...preferences, dark }
 }

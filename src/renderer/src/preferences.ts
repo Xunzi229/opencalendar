@@ -3,6 +3,7 @@ import type { WeekStart } from './calendar'
 export type TrayStyle = 'original' | 'day' | 'monthDay' | 'weekday'
 
 export interface CalendarPreferences {
+  windowBackground: string
   timeZone: string
   holidaysEnabled: boolean
   removedAppleCalendarUrls: string[]
@@ -20,6 +21,7 @@ export interface CalendarPreferences {
 
 export const preferencesKey = 'calendar.appearance.v1'
 export const defaultPreferences: CalendarPreferences = {
+  windowBackground: 'glass',
   timeZone: '',
   holidaysEnabled: true,
   removedAppleCalendarUrls: [],
@@ -35,7 +37,7 @@ export const defaultPreferences: CalendarPreferences = {
   trayForeground: '',
 }
 
-function parseTrayColor(value: unknown): string {
+function parseColor(value: unknown): string {
   return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : ''
 }
 
@@ -56,6 +58,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
     const record = value as Record<string, unknown>
     const { removedAppleCalendarUrls, trayStyle, trayFormat, trayClockFormat } = record
     return {
+      windowBackground: record.windowBackground === 'glass'
+        ? 'glass' : parseColor(record.windowBackground) || defaultPreferences.windowBackground,
       timeZone: parseTimeZone(record.timeZone),
       holidaysEnabled: record.holidaysEnabled !== false,
       removedAppleCalendarUrls: Array.isArray(removedAppleCalendarUrls) &&
@@ -72,8 +76,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
       trayFormat: typeof trayFormat === 'string' && trayFormat.length <= 32 ? trayFormat : '',
       trayClock: record.trayClock === true,
       trayClockFormat: typeof trayClockFormat === 'string' && trayClockFormat.length <= 48 ? trayClockFormat : '',
-      trayBackground: parseTrayColor(record.trayBackground),
-      trayForeground: parseTrayColor(record.trayForeground),
+      trayBackground: parseColor(record.trayBackground),
+      trayForeground: parseColor(record.trayForeground),
     }
   } catch {
     return { ...defaultPreferences }
