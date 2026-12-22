@@ -463,8 +463,10 @@ svg {
 .selection-summary, .summary-lunar, .summary-festival, .countdown-line {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 4px 8px;
+}
+.selection-summary {
+  white-space: nowrap;
 }
 .selection-summary time {
   font-size: 16px;
@@ -479,12 +481,18 @@ svg {
   gap: 5px;
   margin-left: auto;
 }
+.summary-occasion {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--calendar-red);
+  font-size: 12px;
+  font-weight: 550;
+}
+.summary-festival, .countdown-line {
+  flex-wrap: wrap;
+}
 .summary-festival {
   margin-top: 4px;
-}
-.summary-festival strong {
-  color: var(--calendar-red);
-  font-weight: 550;
 }
 .countdown-line {
   margin-top: 6px;

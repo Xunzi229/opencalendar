@@ -657,6 +657,7 @@ export function CalendarApp(): React.ReactElement {
               {selected.month}月{selected.day}日
             </time>
             <span className="summary-weekday">{selectedIsToday ? '今天 · ' : ''}周{selected.weekday}</span>
+            {occasion && <strong className="summary-occasion" title={occasion}>{occasion}</strong>}
             <span className="summary-lunar">
               <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
                 <path d="M17.2 12.3A7.7 7.7 0 0 1 7.7 2.8a7.7 7.7 0 1 0 9.5 9.5Z" />
@@ -665,9 +666,8 @@ export function CalendarApp(): React.ReactElement {
               {almanacRecord?.lunarDayLabel || selectedLunar.day}
             </span>
           </div>
-          {(occasion || missingSchedule || almanacRecord) && (
+          {(missingSchedule || almanacRecord) && (
             <div className="summary-festival">
-              {occasion && <strong>{occasion}</strong>}
               {missingSchedule && <span>放假安排尚未收录</span>}
               {almanacRecord && <span>{almanacRecord.ganzhiYear} {almanacRecord.zodiac}</span>}
             </div>
