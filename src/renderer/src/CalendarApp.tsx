@@ -232,10 +232,6 @@ export function CalendarApp(): React.ReactElement {
   const occasion = selectedSchedule?.kind === 'holiday'
     ? `${selectedSchedule.name} · 放假`
     : selectedSchedule?.kind === 'workday' ? '调休补班' : selectedText
-  const sourceUrls = useMemo(() => {
-    const urls = availableYears[viewYear]?.map((range) => range.sourceUrl)
-    return [...new Set(urls)]
-  }, [availableYears, viewYear])
   const visibleYears = useMemo(
     () => buildYearWindow(yearWindow.start, yearWindow.end),
     [yearWindow],
@@ -794,33 +790,6 @@ export function CalendarApp(): React.ReactElement {
               </section>
             )}
           </div>
-          {holidaySource && holidayData && <details className="holiday-source">
-            <summary>数据来源<span className="select-caret" aria-hidden="true" /></summary>
-            <p>
-              {holidayData.years[viewYear]
-                ? '节假日数据：仓库放假配置'
-                : availableYears[viewYear]
-                  ? '节假日数据：内置放假安排'
-                  : '当前年份暂无放假安排'}
-            </p>
-            {holidayData.checkedAt && (
-              <p>
-                检查时间：
-                {new Date(holidayData.checkedAt).toLocaleDateString('zh-CN', { timeZone: timeZone || undefined })}
-              </p>
-            )}
-            {holidayData.status === 'offline' && (
-              <p>检查失败，{holidaySource.HOLIDAY_RETRY_MINUTES} 分钟后重新打开日历或恢复联网时会重试。</p>
-            )}
-            {!holidayData.persisted && (
-              <p>无法保存检查记录，重启后可能重新联网。</p>
-            )}
-            {sourceUrls.map((url) => (
-              <p key={url}>
-                通知原文：<span className="source-url">{url}</span>
-              </p>
-            ))}
-          </details>}
         </footer>
       </section>
     </main>

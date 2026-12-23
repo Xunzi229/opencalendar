@@ -195,7 +195,7 @@ svg {
 }
 
 .toolbar, .month-title, .month-navigation, .control, .calendar-settings,
-.calendar-tools, .holiday-source summary {
+.calendar-tools {
   display: flex;
   align-items: center;
 }
@@ -543,10 +543,7 @@ svg {
   width: fit-content;
   gap: 3px;
 }
-.calendar-tools:not(:only-child) {
-  margin-bottom: -31px;
-}
-.calendar-footer .control, .holiday-source summary {
+.calendar-footer .control {
   height: 31px;
   padding: 0 9px;
   border-radius: 16px;
@@ -555,8 +552,7 @@ svg {
   font-size: 12px;
   font-weight: 500;
 }
-.calendar-footer .control:hover, .calendar-footer .control[aria-expanded='true'],
-.holiday-source summary:hover, .holiday-source[open] summary {
+.calendar-footer .control:hover, .calendar-footer .control[aria-expanded='true'] {
   color: var(--calendar-text);
   background: var(--glass-card);
   box-shadow: var(--glass-shadow);
@@ -566,33 +562,8 @@ svg {
   bottom: calc(100% + 6px);
 }
 .month-title [aria-expanded='true'] .select-caret,
-.calendar-tools [aria-expanded='false'] .select-caret,
-.holiday-source[open] .select-caret {
+.calendar-tools [aria-expanded='false'] .select-caret {
   transform: translateY(2px) rotate(-45deg);
-}
-.holiday-source {
-  font-size: 12px;
-  color: var(--calendar-muted-text);
-}
-.holiday-source summary {
-  margin-left: auto;
-  width: fit-content;
-  cursor: pointer;
-  list-style: none;
-}
-.holiday-source summary::-webkit-details-marker {
-  display: none;
-}
-.holiday-source p {
-  margin: 6px 7px 0;
-}
-.holiday-source[open] {
-  padding-bottom: 6px;
-}
-.source-url {
-  overflow-wrap: anywhere;
-  -webkit-user-select: text;
-  user-select: text;
 }
 @media (max-width: 400px) {
   .toolbar {
@@ -1225,10 +1196,10 @@ svg {
   .calendar-settings:hover svg {
     transform: rotate(30deg) scale(1.08);
   }
-  .calendar-window button, .holiday-source summary {
+  .calendar-window button {
     transition: scale 175ms cubic-bezier(.22, 1.24, .35, 1), background-color 140ms ease, box-shadow 140ms ease;
   }
-  .calendar-window button:active:enabled, .holiday-source summary:active {
+  .calendar-window button:active:enabled {
     scale: .94;
   }
   .picker-menu, .year-menu {
@@ -1298,7 +1269,7 @@ svg {
   .settings-sidebar nav::before, .settings-button.primary, .settings-switch {
     background-image: none;
   }
-  .calendar-window button:hover, .holiday-source summary:hover,
+  .calendar-window button:hover,
   .settings-nav-item[aria-current='page'], #time-zone-list .is-active, #time-zone-list [role='option']:hover {
     outline: 1px solid currentColor;
     outline-offset: -1px;
