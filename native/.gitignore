@@ -1,0 +1,10 @@
+target/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+bin/
+obj/
+.vs/
+AppPackages/
+*.csproj.user
