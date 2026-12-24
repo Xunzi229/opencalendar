@@ -1,177 +1,276 @@
-using System.Runtime.InteropServices;
-using System.Text.Json;
-using Microsoft.UI;
+using System.Net.NetworkInformation;
+using System.Numerics;
 using Microsoft.UI.Text;
-using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
-using Windows.Graphics;
-using Windows.Storage;
-using Windows.Storage.Pickers;
 using Windows.System;
-using Windows.UI.ViewManagement;
-using Color = Windows.UI.Color;
 using Forms = System.Windows.Forms;
+using static OpenCalendar.CalendarControls;
 
 namespace OpenCalendar;
 
 public sealed partial class MainWindow : Window
 {
-    private readonly record struct Preferences(int Palette, bool MondayFirst, bool Lunar, bool Badges, bool Holidays);
-    private readonly string settingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OpenCalendar.Native", "settings.json");
-    private readonly UISettings system = new();
+    private readonly PopupFrame frame;
+    private readonly Tray tray;
     private readonly Button[] cells = new Button[42];
-    private Preferences settings = new(0, false, true, true, true);
-    private DateOnly today = DateOnly.FromDateTime(DateTime.Now);
-    private DateOnly selected;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private SettingsWindow? settingsWindow;
+    private Flyout? picker;
+    private DateOnly selected, view;
+    private CalendarMonth month = null!;
+    private Almanac? almanac;
     private string ics = "";
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMinutes(1) };
-    private readonly Forms.NotifyIcon tray = new();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetDpiForWindow(IntPtr hwnd);
+    private string holiday = "";
+    private string configError;
+    private double width = 420;
+    private (double Width, int X) resizeStart;
+    internal Preferences Settings { get; private set; }
+    internal ServiceState Data { get; private set; }
+    internal Clock Clock { get; private set; }
+    internal string IcsName { get; private set; } = "";
+    internal bool Checking { get; private set; }
+    internal string ConfigError => configError;
 
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "calendar.ico"));
-        SystemBackdrop = new DesktopAcrylicBackdrop();
-        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96d;
-        AppWindow.ResizeClient(new SizeInt32 { Width = (int)(430 * scale), Height = (int)(546 * scale) });
-        if (AppWindow.Presenter is OverlappedPresenter presenter)
-            presenter.IsMaximizable = presenter.IsResizable = false;
-
-        selected = today;
-        BuildGrid();
-        LoadPreferences();
-        Root.ActualThemeChanged += (_, _) => Draw();
-        Draw();
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("显示日历", null, (_, _) => Reveal());
-        menu.Items.Add("设置…", null, (_, _) =>
+        Settings = Preferences.Load(out configError);
+        Clock = CalendarCore.Now(Settings.TimeZone);
+        Data = CalendarCore.State(Clock.Date);
+        frame = new PopupFrame(this, Root);
+        frame.Apply(Settings);
+        frame.ThemeChanged += () =>
         {
-            Reveal();
-            SettingsButton.Flyout.ShowAt(SettingsButton);
-        });
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("退出原生预览", null, (_, _) => Close());
-        tray.ContextMenuStrip = menu;
-        tray.MouseClick += (_, e) =>
-        {
-            if (e.Button != Forms.MouseButtons.Left) return;
-            if (AppWindow.IsVisible && AppWindow.Presenter is OverlappedPresenter { State: not OverlappedPresenterState.Minimized })
-                AppWindow.Hide();
-            else Reveal();
-        };
-        UpdateTray();
-        tray.Visible = true;
-        timer.Tick += (_, _) =>
-        {
-            var now = DateOnly.FromDateTime(DateTime.Now);
-            if (today == now) return;
-            if (selected == today) selected = now;
-            today = now;
             UpdateTray();
-            Draw();
+            if (frame.Visible) Draw();
         };
+        frame.Hidden += () => picker?.Hide();
+        CalendarPanel.SizeChanged += (_, e) => frame.ResizeHeight(e.NewSize.Height);
+        BuildGrid();
+        tray = new Tray(this);
+        UpdateTray();
+        timer.Tick += (_, _) => RefreshClock();
         timer.Start();
-        Closed += (_, _) =>
+        var dispatcher = DispatcherQueue;
+        NetworkChange.NetworkAvailabilityChanged += (_, e) =>
         {
-            timer.Stop();
-            tray.Visible = false;
-            tray.Icon?.Dispose();
-            tray.Dispose();
-            menu.Dispose();
+            if (e.IsAvailable) dispatcher.TryEnqueue(Sync);
         };
+        if (Settings.AutoCheckUpdates) CheckUpdate(false);
     }
 
-    private void Reveal()
+    internal void ToggleCalendar()
     {
-        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter)
-            presenter.Restore();
-        AppWindow.Show();
-        Activate();
+        if (frame.Visible) frame.Hide();
+        // 点击托盘时系统先派发失焦，再派发鼠标抬起。
+        else if (Environment.TickCount64 - frame.HiddenAt >= 250) Reveal();
     }
 
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(IntPtr icon);
-
-    private void UpdateTray()
+    internal void Reveal()
     {
-        using var bitmap = new System.Drawing.Bitmap(Path.Combine(AppContext.BaseDirectory, "dates", $"{today.Day}.png"));
-        var handle = bitmap.GetHicon();
-        var previous = tray.Icon;
-        using var source = System.Drawing.Icon.FromHandle(handle);
-        tray.Icon = (System.Drawing.Icon)source.Clone();
-        DestroyIcon(handle);
-        previous?.Dispose();
-        tray.Text = $"OpenCalendar 原生预览 · {today:yyyy-MM-dd}";
+        settingsWindow?.Hide();
+        RefreshClock();
+        Select(Clock.Date);
+        if (configError.Length > 0) SetStatus(configError);
+        Scroll.ChangeView(null, 0, null, true);
+        CalendarPanel.Measure(new Size(width, double.PositiveInfinity));
+        frame.Show(tray.Anchor, width, Math.Max(360, CalendarPanel.DesiredSize.Height));
+        Sync();
     }
 
-    private void LoadPreferences()
+    internal void HideWindows()
     {
-        if (File.Exists(settingsPath))
+        frame.Hide();
+        settingsWindow?.Hide();
+    }
+
+    internal void OpenSettings(bool subscriptions)
+    {
+        frame.Hide();
+        RefreshClock();
+        if (settingsWindow == null)
         {
-            try { settings = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(settingsPath)); }
-            catch (JsonException) { Events.Text = "设置文件无效，已恢复默认外观"; }
+            settingsWindow = new SettingsWindow(this);
+            settingsWindow.Closed += (_, _) => settingsWindow = null;
         }
-        Palette.SelectedIndex = settings.Palette;
-        MondayFirst.IsChecked = settings.MondayFirst;
-        ShowLunar.IsChecked = settings.Lunar;
-        ShowBadges.IsChecked = settings.Badges;
-        ShowHolidays.IsChecked = settings.Holidays;
-        ApplyTheme();
-        Palette.SelectionChanged += (_, _) => SavePreferences();
-        MondayFirst.Click += (_, _) => SavePreferences();
-        ShowLunar.Click += (_, _) => SavePreferences();
-        ShowBadges.Click += (_, _) => SavePreferences();
-        ShowHolidays.Click += (_, _) => SavePreferences();
+        settingsWindow.Show(tray.Anchor, subscriptions);
     }
 
-    private void SavePreferences()
+    internal void Quit()
     {
-        settings = new(Palette.SelectedIndex, MondayFirst.IsChecked == true,
-            ShowLunar.IsChecked == true, ShowBadges.IsChecked == true, ShowHolidays.IsChecked == true);
-        ApplyTheme();
-        Draw();
-        Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        File.WriteAllText(settingsPath, JsonSerializer.Serialize(settings));
+        timer.Stop();
+        tray.Dispose();
+        Application.Current.Exit();
     }
 
-    private void ApplyTheme() => Root.RequestedTheme = settings.Palette switch
+    private void UpdateTray() => AppWindow.SetIcon(tray.Update(Clock, Settings.Background, frame.Dark));
+
+    private void RefreshClock()
     {
-        0 => ElementTheme.Default, 5 => ElementTheme.Dark, _ => ElementTheme.Light
-    };
+        var previous = Clock;
+        Clock = CalendarCore.Now(Settings.TimeZone);
+        if (Clock == previous) return;
+        settingsWindow?.RefreshDate();
+        if (Clock.Date == previous.Date) return;
+        if (selected == previous.Date)
+        {
+            selected = Clock.Date;
+            if (view == First(previous.Date)) view = First(Clock.Date);
+        }
+        UpdateTray();
+        if (frame.Visible)
+        {
+            Draw();
+            LoadAlmanac();
+        }
+        Sync();
+        if (Settings.AutoCheckUpdates) CheckUpdate(false);
+    }
+
+    internal void Save(Preferences next)
+    {
+        next.Save();
+        configError = "";
+        ApplyPreferences(next);
+    }
+
+    internal void RetryPreferences()
+    {
+        var next = Preferences.Load(out configError);
+        if (configError.Length == 0) ApplyPreferences(next);
+    }
+
+    private void ApplyPreferences(Preferences next)
+    {
+        var previous = Settings;
+        Settings = next;
+        if (previous.Background != next.Background)
+        {
+            frame.Apply(next);
+            UpdateTray();
+        }
+        if (previous.TimeZone != next.TimeZone) RefreshClock();
+        if (previous.ApiKey != next.ApiKey) almanac = null;
+        if (!previous.Holidays && next.Holidays) Sync();
+        if (!previous.AutoCheckUpdates && next.AutoCheckUpdates) CheckUpdate(false);
+    }
+
+    internal void LoadLocal(string text, string name)
+    {
+        if (name.Length > 0)
+        {
+            if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("日历文件为空。");
+            var check = CalendarCore.Month(Clock.Date, Clock.Date, Clock.Date, Settings, text, name);
+            if (check.IcsError.Length > 0) throw new InvalidOperationException(check.IcsError);
+        }
+        ics = text;
+        IcsName = name;
+    }
+
+    internal void ReloadSources()
+    {
+        Data = CalendarCore.State(Clock.Date);
+        settingsWindow?.RefreshSources();
+        if (frame.Visible) Draw();
+    }
+
+    private async void Sync()
+    {
+        try { await CalendarCore.Run<bool>(Clock.Date, "sync", new { showHolidays = Settings.Holidays }); }
+        catch (InvalidOperationException) { /* 离线时使用原有日历，订阅行单独显示更新失败。 */ }
+        ReloadSources();
+    }
+
+    internal async void CheckUpdate(bool manual)
+    {
+        if (Checking) return;
+        Checking = true;
+        settingsWindow?.RefreshUpdate();
+        try
+        {
+            var update = await CalendarCore.Run<Update>(Clock.Date, "checkUpdate", new { manual });
+            Data = Data with { Update = update };
+        }
+        catch (InvalidOperationException) { Data = Data with { Update = Data.Update with { Failed = true } }; }
+        Checking = false;
+        ShowUpdate();
+        settingsWindow?.RefreshUpdate();
+    }
+
+    private void ShowUpdate()
+    {
+        var update = Data.Update;
+        UpdateDot.Visibility = VisibleIf(update.Available);
+        ToolTipService.SetToolTip(SettingsButton, update.Available ? $"设置 · 发现新版本 {update.Latest}" : "设置");
+        AutomationProperties.SetName(SettingsButton, update.Available ? "设置，有新版本" : "设置");
+    }
+
+    private async void LoadAlmanac()
+    {
+        var apiKey = Settings.ApiKey;
+        if (apiKey.Length == 0) return;
+        var date = selected;
+        if (date == Clock.Date && CalendarCore.CachedAlmanac(date, apiKey) is { } cached)
+        {
+            almanac = cached;
+            DrawDetails();
+        }
+        Almanac? result;
+        try { result = await CalendarCore.Run<Almanac?>(Clock.Date, "almanac", new { date, apiKey }); }
+        catch (InvalidOperationException) { result = null; }
+        if (selected != date || apiKey != Settings.ApiKey) return;
+        almanac = result;
+        DrawDetails();
+    }
 
     private void BuildGrid()
     {
+        Details.Shadow = new ThemeShadow();
+        Details.Translation = new Vector3(0, 0, 5);
+        if (frame.Animate)
+        {
+            Hover.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(185) };
+            Hover.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(115) };
+            Gear.RotationTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(260) };
+            SettingsButton.PointerEntered += (_, _) =>
+            {
+                Gear.CenterPoint = new Vector3((float)Gear.ActualWidth / 2, (float)Gear.ActualHeight / 2, 0);
+                Gear.Rotation = 30;
+            };
+            SettingsButton.PointerExited += (_, _) => Gear.Rotation = 0;
+        }
         for (int column = 0; column < 7; column++)
         {
             WeekHeader.ColumnDefinitions.Add(new ColumnDefinition());
             Days.ColumnDefinitions.Add(new ColumnDefinition());
-            var weekday = new TextBlock
-            {
-                FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            Grid.SetColumn(weekday, column);
-            WeekHeader.Children.Add(weekday);
         }
-        for (int row = 0; row < 6; row++) Days.RowDefinitions.Add(new RowDefinition());
+        for (int row = 0; row < 6; row++) Days.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (int i = 0; i < cells.Length; i++)
         {
-            var button = new Button
+            int index = i;
+            var button = ButtonFor("", () =>
             {
-                Height = 48, Width = 52, Padding = new Thickness(0), BorderThickness = new Thickness(0),
-                Background = new SolidColorBrush(Colors.Transparent), CornerRadius = new CornerRadius(10),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                bool keyboard = cells[index].FocusState == FocusState.Keyboard;
+                Select(month.Days[index].Date);
+                // 跨月重绘会复用原按钮，焦点应跟随选中的日期。
+                if (keyboard) cells.First(cell => cell.IsTabStop).Focus(FocusState.Keyboard);
+            }, "DayButton");
+            button.PreviewKeyDown += (_, e) => NavigateDay(index, e);
+            button.PointerEntered += (_, _) =>
+            {
+                var point = button.TransformToVisual(Days).TransformPoint(new Point());
+                Hover.Translation = new Vector3((float)point.X, (float)point.Y, 0);
+                var date = month.Days[index].Date;
+                Hover.Opacity = date == selected || date == Clock.Date ? 0 : 1;
             };
-            button.Click += (_, _) => Select(DateOnly.FromDayNumber((int)button.Tag));
+            button.PointerExited += (_, _) => Hover.Opacity = 0;
             Grid.SetColumn(button, i % 7);
             Grid.SetRow(button, i / 7);
             cells[i] = button;
@@ -181,170 +280,118 @@ public sealed partial class MainWindow : Window
 
     private void Draw()
     {
-        var month = CalendarCore.Month(today, selected, settings.MondayFirst, settings.Holidays, ics);
-        ShowBadges.IsEnabled = settings.Holidays;
-        bool dark = Root.ActualTheme == ElementTheme.Dark;
-        Root.Background = Surface(dark);
-        Glint.Color = Color.FromArgb(dark ? (byte)32 : (byte)145, 255, 255, 255);
-        var red = new SolidColorBrush(dark ? Rgb(0xff8895) : Rgb(0xc0223a));
-        var ink = new SolidColorBrush(dark ? Rgb(0xf3f5fa) : Rgb(0x1d2330));
-        Today.Foreground = Clock.Foreground = Occasion.Foreground = red;
-        TitleText.Text = month.Title;
-        Previous.IsEnabled = selected.Year > 1901 || selected.Month > 1;
-        Next.IsEnabled = selected.Year < 2099 || selected.Month < 12;
+        month = CalendarCore.Month(Clock.Date, selected, view, Settings, ics, IcsName);
+        YearButton.Content = $"{view.Year}年";
+        MonthText.Text = $"{view.Month}月";
+        Previous.IsEnabled = view > new DateOnly(1901, 1, 1);
+        Next.IsEnabled = view < new DateOnly(2099, 12, 1);
+        HolidayButton.Visibility = VisibleIf(Settings.Holidays);
+        HolidayLabel.Text = holiday.Length > 0 ? holiday : "假期";
+        SubscriptionArrow.Visibility = VisibleIf(month.HasSubscriptions);
+        Days.RowSpacing = month.HasEnabledSubscriptions ? 2 : 3;
+        Hover.Opacity = 0;
+        ShowUpdate();
+        WeekHeader.Children.Clear();
         for (int i = 0; i < 7; i++)
         {
-            var header = (TextBlock)WeekHeader.Children[i];
-            header.Text = month.Weekdays[i];
-            header.Foreground = header.Text is "周日" or "周六" ? red : ink;
-            header.Opacity = .8;
+            var header = Weekday(month.Weekdays[i], frame);
+            Grid.SetColumn(header, i);
+            WeekHeader.Children.Add(header);
         }
+        var tabDate = month.Selected.InMonth ? selected : view;
         for (int i = 0; i < cells.Length; i++)
         {
             var day = month.Days[i];
             var button = cells[i];
-            button.Tag = day.Date.DayNumber;
             button.IsEnabled = day.Date.Year is >= 1901 and <= 2099;
-            button.IsTabStop = day.Date == selected;
-            button.Opacity = day.InMonth ? 1 : .55;
-            button.Content = DayContent(day, ink, red);
-            AutomationProperties.SetName(button, $"{day.Date:yyyy-MM-dd} {day.Label} {day.Badge} {day.Occasion}");
-            if (day.Date != selected) continue;
-            DateText.Text = $"{selected.Month}月{selected.Day}日";
-            WeekText.Text = (today == selected ? "今天 · " : "") + month.Weekdays[i % 7];
-            Occasion.Text = day.Occasion;
-            ToolTipService.SetToolTip(Occasion, day.Occasion);
-            Lunar.Text = day.Lunar;
-            Events.Text = string.Join("、", day.Events);
-            ToolTipService.SetToolTip(Events, Events.Text);
-        }
-        Countdown.Text = settings.Holidays ? month.Countdown : "已关闭法定节假日";
-    }
-
-    private Grid DayContent(CalendarDay day, Brush ink, Brush red)
-    {
-        var current = day.Date == today;
-        var chosen = day.Date == selected;
-        var text = current ? new SolidColorBrush(Colors.White) : chosen || day.Badge == "休" ? red : ink;
-        var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        lines.Children.Add(new TextBlock
-        {
-            Text = day.Day.ToString(), FontSize = 17, FontWeight = FontWeights.SemiBold,
-            Foreground = text, TextAlignment = TextAlignment.Center
-        });
-        if (settings.Lunar)
-            lines.Children.Add(new TextBlock
+            button.IsTabStop = day.Date == tabDate;
+            var content = new StackPanel { Spacing = 1 };
+            content.Children.Add(DayTile(day, day.Date == Clock.Date, day.Date == selected, Settings, frame));
+            if (day.Dots.Length > 0)
             {
-                Text = day.Label, Foreground = text, FontSize = 11, Opacity = .85,
-                TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
-            });
-        var tile = new Grid { Width = 52, Height = 48 };
-        var circle = new Border { Child = lines, Width = 46, Height = 46, CornerRadius = new CornerRadius(23) };
-        if (current) circle.Background = Gradient(Rgb(0xff5770), Rgb(0xcf1136));
-        else if (chosen)
-        {
-            circle.Background = new SolidColorBrush(Color.FromArgb(32, 255, 255, 255));
-            circle.BorderBrush = red;
-            circle.BorderThickness = new Thickness(1.5);
-        }
-        tile.Children.Add(circle);
-        if (settings.Badges && day.Badge.Length > 0)
-            tile.Children.Add(new Border
-            {
-                CornerRadius = new CornerRadius(7), Width = 14, Height = 14, Margin = new Thickness(0, 2, 2, 0),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Background = new SolidColorBrush(Root.ActualTheme == ElementTheme.Dark ? Rgb(0x31374c) : Rgb(0xfff1f3)),
-                Child = new TextBlock
+                var dots = new StackPanel
                 {
-                    Text = day.Badge, FontSize = 10, FontWeight = FontWeights.SemiBold,
-                    Foreground = day.Badge == "休" ? red : ink, HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            });
-        if (day.Events.Length > 0)
-            tile.Children.Add(new Border
+                    Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+                    Spacing = 2, Opacity = day.InMonth ? 1 : .55
+                };
+                foreach (var color in day.Dots) dots.Children.Add(Dot(color, 5));
+                content.Children.Add(dots);
+            }
+            button.Height = month.HasEnabledSubscriptions ? 50 : 44;
+            button.Content = content;
+            ToolTipService.SetToolTip(button, day.EventDescription.Length > 0 ? day.EventDescription : null);
+            AutomationProperties.SetName(button, $"{day.Date:yyyy-MM-dd} " +
+                $"{(Settings.Lunar ? day.Label : "")} {(Settings.Badges ? day.Badge : "")} {day.EventDescription}" +
+                (day.Date == Clock.Date ? " 今天" : "") + (day.Date == selected ? " 已选择" : ""));
+        }
+        DrawDetails();
+    }
+
+    private void DrawDetails()
+    {
+        var day = month.Selected;
+        var record = almanac?.Date == selected ? almanac : null;
+        DateText.Text = (selected.Year == view.Year ? "" : $"{selected.Year}年") + $"{selected.Month}月{selected.Day}日";
+        WeekText.Text = (selected == Clock.Date ? "今天 · " : "") + day.Weekday;
+        Occasion.Text = day.Occasion;
+        ToolTipService.SetToolTip(Occasion, day.Occasion.Length > 0 ? day.Occasion : null);
+        Lunar.Text = record is { LunarMonthLabel.Length: > 0, LunarDayLabel.Length: > 0 }
+            ? record.LunarMonthLabel + record.LunarDayLabel : day.Lunar;
+        Festival.Text = ((month.MissingSchedule ? "放假安排尚未收录  " : "") + $"{record?.GanzhiYear} {record?.Zodiac}").Trim();
+        Festival.Visibility = VisibleIf(Festival.Text.Length > 0);
+        AlmanacRows.Visibility = VisibleIf(record != null);
+        Good.Text = record?.Good ?? "";
+        Bad.Text = record?.Bad ?? "";
+        Events.Visibility = VisibleIf(day.Groups.Length > 0);
+        Events.Children.Clear();
+        foreach (var group in day.Groups) Events.Children.Add(EventRow(group.Color, group.Events, group.Name));
+        CountdownRow.Visibility = VisibleIf(Settings.Holidays);
+        Countdown.Inlines.Clear();
+        var parts = month.Countdown.Split(' ');
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var run = new Run { Text = (i == 0 ? "" : " ") + parts[i] };
+            if (int.TryParse(parts[i], out _))
             {
-                Width = 5, Height = 5, CornerRadius = new CornerRadius(3),
-                Background = new SolidColorBrush(Rgb(0x648aff)), VerticalAlignment = VerticalAlignment.Bottom
-            });
-        return tile;
+                run.Foreground = frame["Red"];
+                run.FontWeight = FontWeights.SemiBold;
+                run.FontSize = 14;
+            }
+            Countdown.Inlines.Add(run);
+        }
     }
 
-    private Brush Surface(bool dark)
+    private Grid EventRow(string color, string title, string source, DateOnly? jump = null)
     {
-        if (settings.Palette == 0)
-            return dark
-                ? Gradient(Rgb(0x182136, 236), Rgb(0x293353, 226), Rgb(0x284546, 232))
-                : Gradient(Rgb(0xf5f8ff, 231), Rgb(0xc6e5ff, 211), Rgb(0xe4dfff, 221), Rgb(0xc8f6ef, 221));
-        return new SolidColorBrush(Rgb(settings.Palette switch
-        {
-            2 => 0xe0efff, 3 => 0xdcf5eb, 4 => 0xfce6ed, 5 => 0x202534, _ => 0xffffff
-        }));
+        var row = new Grid { ColumnSpacing = 9 };
+        int start = jump == null ? 0 : 1;
+        if (jump != null) row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (jump != null) row.Children.Add(Label($"{jump.Value.Day} 日", 11, frame["Muted"]));
+        var dot = Dot(color, 8);
+        var text = Label(title, 12, frame["Ink"]);
+        text.TextWrapping = TextWrapping.Wrap;
+        var name = Label(source, 11, frame["Muted"]);
+        name.MaxWidth = 110;
+        name.TextWrapping = TextWrapping.Wrap;
+        name.TextAlignment = TextAlignment.Right;
+        Grid.SetColumn(dot, start);
+        Grid.SetColumn(text, start + 1);
+        Grid.SetColumn(name, start + 2);
+        row.Children.Add(dot);
+        row.Children.Add(text);
+        row.Children.Add(name);
+        return row;
     }
 
-    private static Color Rgb(int hex, byte alpha = 255) =>
-        Color.FromArgb(alpha, (byte)(hex >> 16), (byte)(hex >> 8), (byte)hex);
+    private void StartResize(object sender, DragStartedEventArgs e) => resizeStart = (width, Forms.Cursor.Position.X);
 
-    private static LinearGradientBrush Gradient(params Color[] colors)
+    private void ResizeCalendar(object sender, DragDeltaEventArgs e)
     {
-        var brush = new LinearGradientBrush { EndPoint = new Point(1, 1) };
-        for (int i = 0; i < colors.Length; i++)
-            brush.GradientStops.Add(new GradientStop { Color = colors[i], Offset = (double)i / (colors.Length - 1) });
-        return brush;
-    }
-
-    private void MoveLight(object sender, PointerRoutedEventArgs e)
-    {
-        if (!system.AnimationsEnabled) return;
-        var point = e.GetCurrentPoint(Root).Position;
-        Light.Center = Light.GradientOrigin = new Point(point.X / Root.ActualWidth, point.Y / Root.ActualHeight);
-    }
-
-    private void ResetLight(object sender, PointerRoutedEventArgs e) =>
-        Light.Center = Light.GradientOrigin = new Point(.22, 0);
-
-    private void Select(DateOnly date)
-    {
-        if (date.Year is < 1901 or > 2099) return;
-        selected = date;
-        Draw();
-    }
-
-    private void PreviousMonth(object sender, RoutedEventArgs e) => Select(selected.AddMonths(-1));
-    private void NextMonth(object sender, RoutedEventArgs e) => Select(selected.AddMonths(1));
-    private void GoToday(object sender, RoutedEventArgs e) => Select(today);
-
-    private void NavigateDay(object sender, KeyRoutedEventArgs e)
-    {
-        int delta = e.Key switch
-        {
-            VirtualKey.Left => -1, VirtualKey.Right => 1, VirtualKey.Up => -7, VirtualKey.Down => 7, _ => 0
-        };
-        if (delta == 0) return;
-        e.Handled = true;
-        Select(selected.AddDays(delta));
-        cells.First(cell => cell.IsTabStop).Focus(FocusState.Keyboard);
-    }
-
-    private async void OpenCalendarFile(object sender, RoutedEventArgs e)
-    {
-        Subscriptions.Hide();
-        var picker = new FileOpenPicker();
-        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-        picker.FileTypeFilter.Add(".ics");
-        var file = await picker.PickSingleFileAsync();
-        if (file == null) return;
-        ics = await FileIO.ReadTextAsync(file);
-        FileName.Text = file.Name;
-        Clear.IsEnabled = true;
-        Draw();
-    }
-
-    private void ClearFile(object sender, RoutedEventArgs e)
-    {
-        ics = "";
-        FileName.Text = "尚未导入日历";
-        Clear.IsEnabled = false;
-        Draw();
+        double delta = (Forms.Cursor.Position.X - resizeStart.X) / Root.XamlRoot.RasterizationScale;
+        width = Math.Clamp(resizeStart.Width + (((Thumb)sender).HorizontalAlignment == HorizontalAlignment.Left ? -delta : delta), 380, 630);
+        frame.ResizeWidth(width);
     }
 }

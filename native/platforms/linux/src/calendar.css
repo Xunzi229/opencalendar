@@ -1,108 +1,222 @@
 window.calendar-window {
   background: transparent;
+  box-shadow: none;
 }
-.surface {
-  padding: 16px;
-  font-size: 13px;
-  border-radius: 26px;
-  color: #1d2330;
-  box-shadow: inset 0 0 0 1px rgba(70, 80, 120, .18), inset 0 2px rgba(255, 255, 255, .55);
+@keyframes show-calendar {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-.surface.glass {
-  color: @theme_fg_color;
+.calendar-window > .surface { animation: show-calendar 200ms cubic-bezier(.16, 1, .3, 1); }
+.surface, .picker > contents {
+  color: @ink;
+  font: 13px "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  border-radius: 28px;
   background:
-    radial-gradient(ellipse at 95% 0%, rgba(74, 166, 255, .34), transparent 56%),
-    radial-gradient(ellipse at 0% 100%, rgba(141, 108, 255, .31), transparent 55%),
-    radial-gradient(ellipse at 100% 100%, rgba(59, 216, 204, .24), transparent 47%),
-    @theme_bg_color;
+    radial-gradient(ellipse at 95% -6%, @reflection, alpha(@reflection, 0) 54%),
+    radial-gradient(ellipse at 0% 100%, @violet, alpha(@violet, 0) 58%),
+    radial-gradient(ellipse at 96% 108%, @mint, alpha(@mint, 0) 49%),
+    @paper;
+  box-shadow: inset 0 0 0 1px @edge, inset 0 2px 1px @glint, inset 0 -2px 3px @shine,
+              inset 2px 0 5px @glass_edge;
 }
-.surface.white { background: white; }
-.surface.blue { background: #e0efff; }
-.surface.mint { background: #dcf5eb; }
-.surface.pink { background: #fce6ed; }
-.surface.dark {
-  background: #202534;
-  color: #f3f5fa;
-}
-.month-title {
-  font-size: 21px;
-  font-weight: bold;
-}
-.lens {
-  background: linear-gradient(150deg, alpha(white, .33), alpha(white, .08) 62%, alpha(white, .22));
-  border-radius: 21px;
-  box-shadow: inset 0 1px 2px alpha(white, .65), 0 3px 8px rgba(27, 35, 90, .15);
-}
-.surface windowhandle button, button.day {
-  padding: 0;
-  min-width: 34px;
-  min-height: 34px;
+.surface button, .picker button {
+  color: inherit;
+  font: inherit;
   background: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   border: none;
-  border-radius: 24px;
+  border-radius: 16px;
   box-shadow: none;
   text-shadow: none;
-  color: inherit;
-  transition: background-color 160ms ease, box-shadow 160ms ease;
+  -gtk-icon-shadow: none;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
-.surface windowhandle button:hover, button.day:hover {
-  background-color: alpha(white, .26);
-  box-shadow: inset 0 1px 2px alpha(white, .73), 0 3px 8px rgba(27, 35, 90, .16);
+.surface button:hover, .picker button:hover { background-color: @shade; }
+.surface button:disabled, .picker button:disabled, .surface switch:disabled { opacity: .48; }
+.surface button:focus-visible, .surface switch:focus-visible, .picker button:focus-visible {
+  outline: 2px solid @link;
+  outline-offset: 2px;
 }
-.weekday {
-  padding-bottom: 7px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid alpha(currentColor, .13);
-  opacity: .8;
+.surface .lens, .surface button.lens, .surface button.day:hover, .surface button.nav.active,
+.picker button:hover, .picker list row:hover, .tools button:hover {
+  background: linear-gradient(155deg, @glass_top, @glass_middle 60%, @glass_end);
+  box-shadow: inset 0 1px 1px @glint, inset 0 -1px 1px @shine,
+              inset 0 0 0 1px @glass_edge, 0 4px 10px -3px rgba(51,68,121,.19),
+              0 1px 2px rgba(23,39,69,.07);
 }
-button.day {
-  min-width: 46px;
-  min-height: 46px;
-  font-size: 16px;
+.calendar-toolbar { padding: 19px 20px 12px; }
+.month-title menubutton > button {
+  padding: 0 2px;
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.5px;
+}
+.month-title menubutton > button:hover, .month-title menubutton > button:checked,
+.navigation button.today-link, .holiday, .occasion, .count, .surface button.error, .surface label.error {
+  color: @danger;
+}
+.navigation { padding: 3px; border-radius: 18px; }
+.navigation button { min-width: 29px; min-height: 28px; }
+.navigation button.today-link { padding: 0 9px; font-weight: 600; }
+.calendar-toolbar button.gear { color: @muted; min-width: 34px; min-height: 34px; border-radius: 50%; }
+.navigation button:hover, .calendar-toolbar button.gear:hover { background-color: @field; color: @link; }
+.picker > contents { border-radius: 19px; padding: 6px; }
+.picker list { background: none; color: @ink; }
+.picker list row, .picker button.option {
+  min-height: 30px;
+  padding: 0 6px;
+  border-radius: 14px;
+  font-size: 13px;
+}
+.picker list row:selected, .picker button.chosen {
+  background: @rose;
+  color: @danger;
   font-weight: 600;
 }
-.caption {
-  font-size: 11px;
-  font-weight: normal;
-  opacity: .85;
+.status { margin: 0 18px 8px; padding: 6px 12px; border-radius: 10px; background: @rose; color: @danger; font-size: 12px; }
+.month-grid { padding: 0 15px 13px; }
+.weekday { color: @muted; font-size: 12px; font-weight: 500; }
+.weekday.holiday { color: @danger; }
+.month-grid .weekday { padding-bottom: 7px; margin-bottom: 3px; border-bottom: 1px solid @edge; }
+.surface button.day {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.35px;
 }
-button.day.muted { opacity: .55; }
-.holiday, button.day.holiday, .lens button.text-button {
-  color: #ce2746;
+.day .caption { color: @muted; font-size: 11px; font-weight: 400; letter-spacing: 0px; }
+.surface button.day.muted, .muted .caption { color: @faded; }
+.surface button.day.holiday, .day.holiday .caption, .day.selected .caption { color: @danger; }
+.surface button.day.selected {
+  color: @danger;
+  background: linear-gradient(155deg, @glass_top, @glass_middle 60%, @glass_end), @rose;
+  box-shadow: inset 0 0 0 1.5px @danger, inset 0 1px 1px @glint,
+    0 4px 10px -3px rgba(51,68,121,.19), 0 1px 2px rgba(23,39,69,.07);
 }
-.dark .holiday, .dark .lens button.text-button {
-  color: #ff96a4;
-}
-button.day.selected, .dark button.day.selected {
-  color: #ce2746;
-  background-color: alpha(white, .78);
-  box-shadow: inset 0 0 0 1px #ce2746, 0 3px 8px rgba(27, 35, 90, .16);
-}
-button.day.today, .dark button.day.today {
+.surface button.day.today {
   color: white;
-  background: linear-gradient(150deg, #ff5363, #d61940 64%, #e83251);
-  box-shadow: inset 0 2px 3px alpha(white, .67), 0 3px 10px alpha(#ce2746, .32);
+  background:
+    radial-gradient(ellipse at 43% 0%, rgba(255,255,255,.52), transparent 24%),
+    radial-gradient(circle at 28% 14%, #f43f51, #cd1539 70%, #ed3753);
+  box-shadow: 0 4px 10px -1px rgba(218,36,76,.32), inset 0 1px 2px rgba(255,255,255,.86),
+              inset 0 -2px 3px rgba(255,154,166,.54);
 }
-.event-dot {
-  min-width: 5px;
-  min-height: 5px;
-  border-radius: 3px;
-  background: #388ee8;
+.day.today .caption { color: white; }
+.badge { min-width: 14px; min-height: 14px; margin-right: -3px; border-radius: 5px; font-size: 10px; font-weight: 500; }
+.rest { color: @danger; background: @rose; }
+.work { color: @muted; background: @shade; }
+.day.today .badge, .day.selected .badge { background: @paper; box-shadow: 0 0 0 1px @edge; }
+.details { margin: 0 14px; padding: 13px 16px; font-size: 12px; border-radius: 21px; }
+.stamp { font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+.occasion, .occasion-title { font-size: 12px; font-weight: 600; }
+.count { font-size: 14px; font-weight: 700; }
+.hint { color: @muted; font-size: 12px; font-weight: 400; }
+.small { color: @muted; font-size: 11px; font-weight: 400; }
+.event { font-size: 12px; }
+.detail-lines { padding: 8px 0; border-top: 1px solid @edge; border-bottom: 1px solid @edge; }
+.almanac-tag { min-width: 19px; border-radius: 6px; font-weight: 600; }
+.tools { margin: 7px 16px 10px; }
+.tools > button, .tools > menubutton > button { padding: 0 9px; min-height: 31px; color: @muted; font-size: 12px; font-weight: 500; }
+.picker button.event-option { min-height: 35px; padding: 0 7px; border-radius: 10px; }
+
+.sidebar {
+  min-width: 129px;
+  padding: 17px 10px;
+  background: linear-gradient(160deg, alpha(@shade_side, 0), @shade_side 52%, alpha(@shade_side, 0));
+  border-right: 1px solid @glass_edge;
+  box-shadow: 1px 0 @edge;
 }
-.rest, .work {
-  min-width: 13px;
-  min-height: 13px;
-  border-radius: 5px;
-  font-size: 10px;
-  font-weight: normal;
+.brand { padding-bottom: 14px; }
+.product { font-weight: 700; font-size: 12px; letter-spacing: -.25px; }
+.date-icon { min-width: 36px; min-height: 36px; border-radius: 10px; }
+.date-week { color: @danger; font-size: 10px; font-weight: 700; }
+.date-day { font-size: 18px; font-weight: 600; }
+.large.date-icon { min-width: 52px; min-height: 52px; border-radius: 13px; }
+.large .date-week { font-size: 14px; }
+.large .date-day { font-size: 26px; }
+.sidebar button.nav { min-height: 40px; padding: 0 10px; border-radius: 22px; font-weight: 500; }
+.sidebar button.nav.active { color: @link; font-weight: 600; }
+.header { padding: 17px 22px 13px; }
+.title { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
+.surface button.close, .surface button.action, .surface button.segment.chosen, .surface button.tray-style {
+  background: linear-gradient(155deg, @glass_top, @glass_middle 60%, @glass_end);
+  box-shadow: inset 0 1px 1px @glint, 0 1px 3px rgba(24,35,61,.14);
 }
-.rest { background: #ffe2e6; color: #be1943; }
-.work { background: #e2e8f1; color: #455172; }
-.details {
-  padding: 13px 16px;
-  font-size: 12px;
+.surface button.close { color: @muted; min-width: 27px; min-height: 27px; border-radius: 50%; }
+.surface button.close:hover, .surface button.action:hover { background-color: @field; }
+.page { padding: 4px 22px 12px; }
+.bottom-bar { padding: 11px 22px 13px; border-top: 1px solid @edge; box-shadow: inset 0 1px @glass_edge; }
+.card { padding: 16px; border-radius: 22px; }
+.card.compact { padding: 10px 16px; }
+.heading { font-size: 14px; font-weight: 600; }
+.strong { font-size: 13px; font-weight: 600; }
+.success { color: @good; }
+.surface entry, .surface passwordentry, .surface .zone > button, .picker entry {
+  min-height: 32px;
+  border-radius: 14px;
+  padding: 0 11px;
+  color: @ink;
+  border: 1px solid @edge;
+  background: @field;
+  font-size: 13px;
+  box-shadow: inset 0 1px 3px rgba(32,54,93,.13), 0 1px 1px @glass_edge;
 }
-.stamp {
-  font-weight: bold;
-  font-size: 16px;
+.surface entry text, .surface passwordentry text, .picker entry text { color: @ink; }
+.surface text selection, .picker text selection { background-color: @action; color: @action_ink; }
+.zone { min-width: 268px; }
+.surface button.action { padding: 0 14px; min-width: 38px; min-height: 31px; border-radius: 16px; font-size: 13px; font-weight: 600; }
+.surface button.primary, .surface button.primary:hover { background: @action; color: @action_ink; }
+.surface button.text-action, .picker button.text-action, .surface button.blue, .blue { color: @link; font-size: 12px; }
+.surface button.text-action, .picker button.text-action { padding: 2px 4px; min-height: 22px; border-radius: 7px; }
+.surface button.text-action:hover, .picker button.text-action:hover { background: @link_bg; }
+.surface switch {
+  min-width: 36px;
+  min-height: 20px;
+  padding: 2px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(129,138,154,.4);
+  box-shadow: inset 0 1px 3px rgba(32,54,93,.13), 0 1px 1px @glass_edge;
 }
+.surface switch:checked { background: linear-gradient(165deg, rgba(255,255,255,.19), transparent 56%, rgba(255,255,255,.12)), @toggle; }
+.surface switch image { color: transparent; }
+.surface switch slider { min-height: 20px; min-width: 20px; border-radius: 50%; border: none; background: white; box-shadow: 0 1px 3px rgba(27,32,69,.3); }
+.preview { padding: 0 4px; }
+.preview + .compact { padding: 8px 16px; }
+.preview + .compact .separated { padding-top: 4px; }
+.segments { padding: 2px; border-radius: 13px; background: @shade; box-shadow: inset 0 1px 3px rgba(32,54,93,.13), 0 1px 1px @glass_edge; }
+.segments > label { padding: 0 6px; }
+.segments button.segment { min-height: 22px; padding: 0 7px; color: @muted; font-size: 12px; border-radius: 11px; }
+.segments button.segment.chosen { color: @link; }
+.separated { border-top: 1px solid @edge; padding-top: 7px; }
+.surface button.swatch {
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(22,38,76,.15), inset 0 2px 3px rgba(255,255,255,.5), 0 1px 3px rgba(36,50,85,.15);
+}
+.surface button.swatch.selected, .surface button.marker:checked { outline: 2px solid @link; outline-offset: 2px; }
+.surface button.preset-0 { background: white; }
+.surface button.preset-1 { background: #e0efff; }
+.surface button.preset-2 { background: #dcf5eb; }
+.surface button.preset-3 { background: #fce6ed; }
+.surface button.preset-4 { background: #202534; }
+.surface button.preset-5 { background: linear-gradient(135deg, #ffffff, #d2ebff 40%, #ded9ff 70%, #bdf4f1); }
+.surface button.custom { background: linear-gradient(120deg, #ff7185, #ffdc66, #57d7af, #61baff, #9d76ff); }
+.tray-card { padding: 0 16px; }
+.surface button.tray-heading { min-height: 38px; }
+.surface button.tray-style { padding: 7px 0; border: 1px solid @glass_edge; border-radius: 14px; font-size: 12px; }
+.surface button.tray-style.chosen { color: @link; border-color: @link; background: @link_bg; }
+.sources { padding: 0 13px; }
+.source { min-height: 31px; padding: 5px 0; }
+.source + .source { border-top: 1px solid @edge; }
+.source button.subscribe { min-width: 80px; border-radius: 14px; background: @link_bg; }
+.source button.quiet { color: @muted; }
+.source button.quiet:hover { color: @danger; background: @rose; }
+.logo { font-size: 22px; font-weight: 700; letter-spacing: -.6px; }

@@ -4,9 +4,226 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="Ink" Color="#1D2330" />
+                    <SolidColorBrush x:Key="Muted" Color="#596477" />
+                    <SolidColorBrush x:Key="Faded" Color="#6A778A" />
+                    <SolidColorBrush x:Key="Red" Color="#BF263E" />
+                    <SolidColorBrush x:Key="SoftRed" Color="#1CFE485B" />
+                    <SolidColorBrush x:Key="Soft" Color="#10526889" />
+                    <SolidColorBrush x:Key="Blue" Color="#0067CC" />
+                    <SolidColorBrush x:Key="Purple" Color="#5145AE" />
+                    <SolidColorBrush x:Key="Green" Color="#137851" />
+                    <SolidColorBrush x:Key="Edge" Color="#BFFFFFFF" />
+                    <SolidColorBrush x:Key="Divider" Color="#1C304E73" />
+                    <SolidColorBrush x:Key="Surface" Color="#FAF8FAFD" />
+                    <SolidColorBrush x:Key="Action" Color="#282936" />
+                    <SolidColorBrush x:Key="ActionText" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#655ACF" />
+                    <SolidColorBrush x:Key="SwitchOff" Color="#65818A9A" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#88FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#51FFFFFF" />
+                    <LinearGradientBrush x:Key="Card" EndPoint=".5,1">
+                        <GradientStop Color="#B0FFFFFF" Offset="0" />
+                        <GradientStop Color="#52FFFFFF" Offset=".6" />
+                        <GradientStop Color="#89FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="Ink" Color="#F3F5FA" />
+                    <SolidColorBrush x:Key="Muted" Color="#B6C0D0" />
+                    <SolidColorBrush x:Key="Faded" Color="#8793A5" />
+                    <SolidColorBrush x:Key="Red" Color="#FF7D88" />
+                    <SolidColorBrush x:Key="SoftRed" Color="#29FF5C73" />
+                    <SolidColorBrush x:Key="Soft" Color="#13D3E5FF" />
+                    <SolidColorBrush x:Key="Blue" Color="#70BAFF" />
+                    <SolidColorBrush x:Key="Purple" Color="#D0CAFF" />
+                    <SolidColorBrush x:Key="Green" Color="#62DCA6" />
+                    <SolidColorBrush x:Key="Edge" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="Divider" Color="#24D2DFFF" />
+                    <SolidColorBrush x:Key="Surface" Color="#FA282E39" />
+                    <SolidColorBrush x:Key="Action" Color="#ECEDF7" />
+                    <SolidColorBrush x:Key="ActionText" Color="#202130" />
+                    <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="#8476E6" />
+                    <SolidColorBrush x:Key="SwitchOff" Color="#5CA8B3C4" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#22FFFFFF" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#18FFFFFF" />
+                    <LinearGradientBrush x:Key="Card" EndPoint=".5,1">
+                        <GradientStop Color="#1FFFFFFF" Offset="0" />
+                        <GradientStop Color="#08FFFFFF" Offset=".62" />
+                        <GradientStop Color="#14FFFFFF" Offset="1" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="LineIcon" TargetType="Path">
+                <Setter Property="Width" Value="17" />
+                <Setter Property="Height" Value="17" />
+                <Setter Property="Stretch" Value="Uniform" />
+                <Setter Property="Stroke" Value="{ThemeResource Muted}" />
+                <Setter Property="StrokeThickness" Value="1.5" />
+                <Setter Property="StrokeStartLineCap" Value="Round" />
+                <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="StrokeLineJoin" Value="Round" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="GearIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M8.5,12 A3.5,3.5 0 1 0 15.5,12 A3.5,3.5 0 1 0 8.5,12 M10,2 l-.6,2.5 -2.1,1.2 -2.5,-.6 -2,3.5 1.8,1.9 v3 L2.8,15.4 l2,3.5 2.5,-.6 2.1,1.2 .6,2.5 h4 l.6,-2.5 2.1,-1.2 2.5,.6 2,-3.5 -1.8,-1.9 v-3 l1.8,-1.9 -2,-3.5 -2.5,.6 -2.1,-1.2 L14,2 Z" />
+            </Style>
+            <Style x:Key="AppearanceIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M2.5,6 h3 M10.5,6 h7 M2.5,14 h7 M14.5,14 h3 M5.5,6 A2.5,2.5 0 1 0 10.5,6 A2.5,2.5 0 1 0 5.5,6 M9.5,14 A2.5,2.5 0 1 0 14.5,14 A2.5,2.5 0 1 0 9.5,14" />
+            </Style>
+            <Style x:Key="CalendarIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M5.5,4 H14.5 Q17.5,4 17.5,7 V14.5 Q17.5,17.5 14.5,17.5 H5.5 Q2.5,17.5 2.5,14.5 V7 Q2.5,4 5.5,4 Z M6.5,2 v4 M13.5,2 v4 M2.5,8 h15" />
+            </Style>
+            <Style x:Key="SubscriptionIcon" TargetType="Path" BasedOn="{StaticResource CalendarIcon}">
+                <Setter Property="Data" Value="M5.5,4 H14.5 Q17.5,4 17.5,7 V14.5 Q17.5,17.5 14.5,17.5 H5.5 Q2.5,17.5 2.5,14.5 V7 Q2.5,4 5.5,4 Z M6.5,2 v4 M13.5,2 v4 M2.5,8 h15 M10,10.5 V15 M7.75,12.75 h4.5" />
+            </Style>
+            <Style x:Key="AlmanacIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M6.25,10 A3.75,3.75 0 1 0 13.75,10 A3.75,3.75 0 1 0 6.25,10 M10,1.75 v1.5 M10,16.75 v1.5 M1.75,10 h1.5 M16.75,10 h1.5 M4.2,4.2 l1.1,1.1 m9.4,9.4 1.1,1.1 M15.8,4.2 l-1.1,1.1 M5.3,14.7 l-1.1,1.1" />
+            </Style>
+            <Style x:Key="LunarIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M8,2.5 A7.65,7.65 0 1 0 17.5,12 A7.25,7.25 0 0 1 8,2.5 Z M14.5,2.75 v4.5 M12.25,5 h4.5" />
+            </Style>
+            <Style x:Key="TrayIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M4.75,3.5 H15.25 Q18,3.5 18,6.25 V13.75 Q18,16.5 15.25,16.5 H4.75 Q2,16.5 2,13.75 V6.25 Q2,3.5 4.75,3.5 Z M2,8.5 h16 M12,6 h.01 M15,6 h.01" />
+            </Style>
+            <Style x:Key="PowerIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M10,2 v7.5 M5.5,5 a7,7 0 1 0 9,0" />
+            </Style>
+            <Style x:Key="InfoIcon" TargetType="Path" BasedOn="{StaticResource LineIcon}">
+                <Setter Property="Data" Value="M2.25,10 A7.75,7.75 0 1 0 17.75,10 A7.75,7.75 0 1 0 2.25,10 M10,9.5 V14 M10,6.25 v.1" />
+            </Style>
+            <Style x:Key="Pill" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource Ink}" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="CornerRadius" Value="18" />
+                <Setter Property="Padding" Value="9,0" />
+                <Setter Property="Height" Value="31" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <Style x:Key="Glass" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource Card}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource Edge}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="22" />
+                <Setter Property="Padding" Value="16" />
+            </Style>
+            <Style x:Key="DayButton" TargetType="Button" BasedOn="{StaticResource Pill}">
+                <Setter Property="Width" Value="44" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <ContentPresenter Content="{TemplateBinding Content}" Background="Transparent"
+                                              HorizontalContentAlignment="Center" VerticalContentAlignment="Top" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Field" TargetType="TextBox">
+                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="Height" Value="34" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="BorderBrush" Value="{ThemeResource Divider}" />
+                <Setter Property="IsSpellCheckEnabled" Value="False" />
+            </Style>
+            <Style x:Key="Secondary" TargetType="Button" BasedOn="{StaticResource Pill}">
+                <Setter Property="Background" Value="{ThemeResource Card}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource Edge}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="MinWidth" Value="66" />
+                <Setter Property="Padding" Value="12,0" />
+            </Style>
+            <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Secondary}">
+                <Setter Property="Background" Value="{ThemeResource Action}" />
+                <Setter Property="Foreground" Value="{ThemeResource ActionText}" />
+            </Style>
+            <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource Pill}">
+                <Setter Property="Foreground" Value="{ThemeResource Purple}" />
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Padding" Value="4,0" />
+                <Setter Property="Height" Value="27" />
+            </Style>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Foreground" Value="{ThemeResource Muted}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Heading" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{ThemeResource Ink}" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="Switch" TargetType="ToggleSwitch">
+                <Setter Property="OnContent" Value="" />
+                <Setter Property="OffContent" Value="" />
+                <Setter Property="MinWidth" Value="40" />
+                <Setter Property="Width" Value="40" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="Height" Value="24" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleSwitch">
+                            <Grid x:Name="Track">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver" />
+                                        <VisualState x:Name="Pressed" />
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters><Setter Target="Track.Opacity" Value=".48" /></VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="ToggleStates">
+                                        <VisualStateGroup.Transitions>
+                                            <VisualTransition GeneratedDuration="0:0:0.18" />
+                                        </VisualStateGroup.Transitions>
+                                        <VisualState x:Name="Dragging" />
+                                        <VisualState x:Name="Off" />
+                                        <VisualState x:Name="On">
+                                            <VisualState.Setters>
+                                                <Setter Target="SwitchKnobBounds.Fill" Value="{ThemeResource ToggleSwitchFillOn}" />
+                                                <Setter Target="KnobTranslateTransform.X" Value="16" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Rectangle x:Name="SwitchKnobBounds" Width="40" Height="24" RadiusX="12" RadiusY="12"
+                                           Fill="{ThemeResource SwitchOff}" />
+                                <Grid x:Name="SwitchKnob" Width="24" Height="24" HorizontalAlignment="Left">
+                                    <Grid.RenderTransform><TranslateTransform x:Name="KnobTranslateTransform" /></Grid.RenderTransform>
+                                    <Border Width="20" Height="20" Background="White" CornerRadius="10" />
+                                </Grid>
+                                <Thumb x:Name="SwitchThumb" Width="40" Height="24">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb"><Grid Background="Transparent" /></ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="Picker" TargetType="FlyoutPresenter">
+                <Setter Property="CornerRadius" Value="19" />
+                <Setter Property="BorderBrush" Value="{ThemeResource Edge}" />
+                <Setter Property="Background" Value="{ThemeResource Surface}" />
+                <Setter Property="Padding" Value="5" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MaxWidth" Value="620" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

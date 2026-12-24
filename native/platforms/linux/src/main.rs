@@ -1,433 +1,295 @@
-use chrono::{Datelike, Local, Months, NaiveDate};
-use gtk::{glib, prelude::*, Align, Button, Label, Orientation, ResponseType};
-use opencalendar_core::{month, Day, Request};
-use serde::{Deserialize, Serialize};
+mod appearance;
+mod calendar;
+mod config;
+mod icons;
+mod preferences;
+mod service;
+mod subscriptions;
+mod tray;
+mod ui;
+
+use chrono::{Datelike, NaiveDate};
+use config::Settings;
+use gtk::{gdk, gio, glib, prelude::*};
+use opencalendar_core::{clock::Clock, AlmanacRecord};
+use preferences::Preferences;
+use service::State;
 use std::{
     cell::{Cell, RefCell},
-    fs,
     path::PathBuf,
     rc::Rc,
 };
 
-#[derive(Clone, Copy, Default, Deserialize, Serialize)]
-enum Surface {
-    #[default]
-    Glass,
-    White,
-    Blue,
-    Mint,
-    Pink,
-    Dark,
-}
-
-const COLORS: [(Surface, &str, &str); 6] = [
-    (Surface::Glass, "渐变玻璃", "glass"),
-    (Surface::White, "纯白", "white"),
-    (Surface::Blue, "雾蓝", "blue"),
-    (Surface::Mint, "薄荷绿", "mint"),
-    (Surface::Pink, "浅粉", "pink"),
-    (Surface::Dark, "深灰蓝", "dark"),
-];
-
-#[derive(Clone, Copy, Default, Deserialize, Serialize)]
-struct Settings {
-    surface: Surface,
-    monday_first: bool,
-    hide_lunar: bool,
-    hide_badges: bool,
-    hide_holidays: bool,
-}
-
 struct Calendar {
-    selected: Cell<NaiveDate>,
-    settings: Cell<Settings>,
-    file: PathBuf,
-    title: Label,
+    window: gtk::ApplicationWindow,
+    scroll: gtk::ScrolledWindow,
     body: gtk::Box,
+    prefs: Preferences,
+    css: gtk::CssProvider,
+    tray: RefCell<Option<ksni::blocking::Handle<tray::Tray>>>,
+    clock: RefCell<Clock>,
+    today: Cell<NaiveDate>,
+    selected: Cell<NaiveDate>,
+    viewing: Cell<NaiveDate>,
+    holiday: Cell<Option<usize>>,
+    settings: RefCell<Settings>,
+    dir: PathBuf,
+    state: RefCell<State>,
+    almanac: RefCell<Option<AlmanacRecord>>,
+    checking: Cell<bool>,
     ics: RefCell<String>,
+    ics_name: RefCell<String>,
 }
 
 fn main() -> glib::ExitCode {
     let app = gtk::Application::builder()
         .application_id("com.local.OpenCalendar.Preview")
         .build();
-    app.connect_activate(open);
-    app.run()
+    app.connect_startup(open);
+    app.run_with_args(&["opencalendar-gtk"])
 }
 
 fn open(app: &gtk::Application) {
-    if let Some(window) = app.active_window() {
-        window.present();
-        return;
-    }
-    let window = gtk::ApplicationWindow::builder()
-        .application(app)
-        .title("OpenCalendar")
-        .default_width(420)
-        .resizable(false)
-        .decorated(false)
-        .build();
-    window.add_css_class("calendar-window");
+    let dir = glib::user_config_dir().join("opencalendar-native");
+    let settings = Settings::load(&dir);
+    let clock = settings.clock();
+    let today: NaiveDate = clock.date.parse().unwrap();
     let css = gtk::CssProvider::new();
-    css.load_from_data(include_str!("calendar.css"));
+    ui::theme(&css, &settings.surface);
     gtk::style_context_add_provider_for_display(
-        &gtk::prelude::WidgetExt::display(&window),
+        &gdk::Display::default().unwrap(),
         &css,
         gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
     );
-    let file = glib::user_config_dir().join("opencalendar-native/settings.json");
-    let settings: Settings = fs::read(&file)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    let calendar = Rc::new(Calendar {
-        selected: Cell::new(Local::now().date_naive()),
-        settings: Cell::new(settings),
-        file,
-        title: Label::new(None),
-        body: gtk::Box::new(Orientation::Vertical, 12),
-        ics: Default::default(),
-    });
-
-    let content = gtk::Box::new(Orientation::Vertical, 12);
-    let surface = glass(&content);
-    surface.set_css_classes(&["surface", COLORS[settings.surface as usize].2]);
-    let bar = gtk::Box::new(Orientation::Horizontal, 4);
-    calendar.title.set_xalign(0.0);
-    calendar.title.set_hexpand(true);
-    calendar.title.add_css_class("month-title");
-    bar.append(&calendar.title);
-    let navigation = gtk::Box::new(Orientation::Horizontal, 0);
-    navigation.add_css_class("lens");
-    for (icon, name, offset) in [
-        ("go-previous-symbolic", "上个月", -1),
-        ("", "今天", 0),
-        ("go-next-symbolic", "下个月", 1),
-    ] {
-        let button = if offset == 0 {
-            Button::with_label(name)
-        } else {
-            Button::from_icon_name(icon)
-        };
-        button.set_tooltip_text(Some(name));
-        let view = calendar.clone();
-        button.connect_clicked(move |_| {
-            let date = view.selected.get();
-            view.select(match offset {
-                -1 => date - Months::new(1),
-                1 => date + Months::new(1),
-                _ => Local::now().date_naive(),
-            });
-        });
-        navigation.append(&button);
-    }
-    bar.append(&navigation);
-    bar.append(&calendar.preferences(&surface, &window));
-    let close = Button::from_icon_name("window-close-symbolic");
-    close.set_tooltip_text(Some("关闭"));
-    let parent = window.downgrade();
-    close.connect_clicked(move |_| {
-        if let Some(window) = parent.upgrade() {
-            window.close();
+    let body = ui::column(0);
+    let scroll = ui::scrolling(&body, 900);
+    let window = ui::calendar_window(app, &scroll);
+    window.connect_realize({
+        let scroll = scroll.clone();
+        move |window| {
+            if let Some(monitor) = window
+                .surface()
+                .and_then(|s| s.display().monitor_at_surface(&s))
+            {
+                let area = monitor
+                    .downcast_ref::<gdk4_x11::X11Monitor>()
+                    .map(|x| x.workarea())
+                    .unwrap_or_else(|| monitor.geometry());
+                scroll.set_max_content_height(area.height() - 2);
+            }
         }
     });
-    bar.append(&close);
-    let handle = gtk::WindowHandle::new();
-    handle.set_child(Some(&bar));
-    content.append(&handle);
-    content.append(&calendar.body);
-    calendar.render();
-    let mut today = Local::now().date_naive();
-    let weak = Rc::downgrade(&calendar);
-    glib::timeout_add_seconds_local(60, move || {
-        let Some(calendar) = weak.upgrade() else {
+    let view = Rc::new(Calendar {
+        window,
+        body,
+        scroll,
+        css,
+        prefs: Preferences::new(app),
+        tray: RefCell::new(tray::start(&settings, &clock)),
+        clock: RefCell::new(clock),
+        today: Cell::new(today),
+        selected: Cell::new(today),
+        viewing: Cell::new(today.with_day(1).unwrap()),
+        holiday: Cell::new(None),
+        settings: RefCell::new(settings),
+        state: RefCell::new(State::load(&dir)),
+        dir,
+        checking: Cell::new(false),
+        ics: RefCell::default(),
+        ics_name: RefCell::default(),
+        almanac: RefCell::default(),
+    });
+    view.connect_windows(app);
+    view.connect_preferences();
+    view.check_update(false);
+    let weak = Rc::downgrade(&view);
+    glib::timeout_add_seconds_local(1, move || {
+        let Some(view) = weak.upgrade() else {
             return glib::ControlFlow::Break;
         };
-        let next = Local::now().date_naive();
-        if next != today {
-            if calendar.selected.get() == today {
-                calendar.selected.set(next);
-            }
-            today = next;
-            calendar.render();
-        }
+        view.tick(false);
         glib::ControlFlow::Continue
     });
-    window.set_child(Some(&surface));
-    window.present();
-}
-
-fn glass(content: &gtk::Box) -> gtk::Overlay {
-    let surface = gtk::Overlay::new();
-    surface.set_overflow(gtk::Overflow::Hidden);
-    let light = gtk::DrawingArea::new();
-    surface.set_child(Some(&light));
-    surface.add_overlay(content);
-    surface.set_measure_overlay(content, true);
-
-    let point = Rc::new(Cell::new((80.0, 0.0)));
-    let position = point.clone();
-    light.set_draw_func(move |_, cr, _, _| {
-        let (x, y) = position.get();
-        let glow = gtk::cairo::RadialGradient::new(x, y, 0.0, x, y, 150.0);
-        glow.add_color_stop_rgba(0.0, 1.0, 1.0, 1.0, 0.23);
-        glow.add_color_stop_rgba(1.0, 1.0, 1.0, 1.0, 0.0);
-        let _ = cr.set_source(&glow);
-        let _ = cr.paint();
+    let first = Cell::new(true);
+    app.connect_activate(move |_| {
+        if !first.replace(false) || view.tray.borrow().is_none() {
+            view.show();
+        }
     });
-    if surface.settings().property::<bool>("gtk-enable-animations") {
-        let motion = gtk::EventControllerMotion::new();
-        motion.connect_motion(move |_, x, y| {
-            point.set((x, y));
-            light.queue_draw();
-        });
-        surface.add_controller(motion);
-    }
-    surface
 }
 
 impl Calendar {
-    fn select(self: &Rc<Self>, date: NaiveDate) {
-        if (1901..=2099).contains(&date.year()) {
-            self.selected.set(date);
-            self.render();
-        }
-    }
-
-    fn render(self: &Rc<Self>) {
-        let settings = self.settings.get();
-        let date = self.selected.get();
-        let request = Request {
-            today: Local::now().date_naive().to_string(),
-            selected: date.to_string(),
-            monday_first: settings.monday_first,
-            show_holidays: !settings.hide_holidays,
-            ics: self.ics.borrow().clone(),
-        };
-        let Some(data) = month(&request) else {
-            self.title.set_label("无法读取月历");
-            return;
-        };
-        self.title.set_label(&data.title);
-        while let Some(child) = self.body.first_child() {
-            self.body.remove(&child);
-        }
-        let grid = gtk::Grid::builder()
-            .column_homogeneous(true)
-            .row_spacing(3)
-            .build();
-        self.body.append(&grid);
-        for (column, name) in data.weekdays.iter().enumerate() {
-            let label = Label::new(Some(name));
-            label.set_hexpand(true);
-            label.add_css_class("weekday");
-            if matches!(name.as_str(), "周六" | "周日") {
-                label.add_css_class("holiday");
-            }
-            grid.attach(&label, column as i32, 0, 1, 1);
-        }
-        for (index, day) in data.days.iter().enumerate() {
-            let col = index % 7;
-            let button = self.day_button(day, &request);
-            grid.attach(&button, col as i32, (index / 7 + 1) as i32, 1, 1);
-            if day.date == request.selected {
-                self.body
-                    .append(&self.details(day, &data.weekdays[col], &data.countdown));
-            }
-        }
-    }
-
-    fn day_button(self: &Rc<Self>, day: &Day, request: &Request) -> Button {
-        let settings = self.settings.get();
-        let button = Button::new();
-        button.set_halign(Align::Center);
-        button.add_css_class("day");
-        if !day.in_month {
-            button.add_css_class("muted");
-        } else if day.badge == "休" {
-            button.add_css_class("holiday");
-        }
-        if day.date == request.today {
-            button.add_css_class("today");
-        } else if day.date == request.selected {
-            button.add_css_class("selected");
-        }
-        let face = gtk::Box::new(Orientation::Vertical, 0);
-        face.set_valign(Align::Center);
-        face.append(&Label::new(Some(&day.day.to_string())));
-        if !settings.hide_lunar {
-            let caption = Label::new(Some(&day.label));
-            caption.add_css_class("caption");
-            caption.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            face.append(&caption);
-        }
-        let tile = gtk::Overlay::new();
-        tile.set_child(Some(&face));
-        if !settings.hide_badges && !day.badge.is_empty() {
-            let badge = Label::new(Some(&day.badge));
-            badge.set_halign(Align::End);
-            badge.set_valign(Align::Start);
-            badge.add_css_class(if day.badge == "休" { "rest" } else { "work" });
-            tile.add_overlay(&badge);
-        }
-        if !day.events.is_empty() {
-            let dot = gtk::Box::new(Orientation::Horizontal, 0);
-            dot.set_halign(Align::Center);
-            dot.set_valign(Align::End);
-            dot.add_css_class("event-dot");
-            tile.add_overlay(&dot);
-            button.set_tooltip_text(Some(&day.events.join("\n")));
-        }
-        button.set_child(Some(&tile));
-        let target = day.date.parse::<NaiveDate>().unwrap();
-        button.set_sensitive((1901..=2099).contains(&target.year()));
-        let weak = Rc::downgrade(self);
-        button.connect_clicked(move |_| {
-            if let Some(view) = weak.upgrade() {
-                view.select(target);
-            }
-        });
-        button
-    }
-
-    fn details(&self, day: &Day, weekday: &str, countdown: &str) -> gtk::Box {
-        let date = self.selected.get();
-        let details = gtk::Box::new(Orientation::Vertical, 6);
-        details.set_css_classes(&["lens", "details"]);
-        let line = gtk::Box::new(Orientation::Horizontal, 7);
-        let stamp = Label::new(Some(&format!("{}月{}日", date.month(), date.day())));
-        stamp.add_css_class("stamp");
-        line.append(&stamp);
-        line.append(&Label::new(Some(weekday)));
-        let occasion = Label::new(Some(&day.occasion));
-        occasion.add_css_class("holiday");
-        occasion.set_hexpand(true);
-        occasion.set_xalign(0.0);
-        occasion.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        line.append(&occasion);
-        line.append(&Label::new(Some(&day.lunar)));
-        details.append(&line);
-        let events = if !self.ics.borrow().is_empty() && day.events.is_empty() {
-            "当天没有订阅事件".into()
-        } else {
-            day.events.join("、")
-        };
-        for text in [events.as_str(), countdown] {
-            if !text.is_empty() {
-                let label = Label::new(Some(text));
-                label.set_xalign(0.0);
-                label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                label.set_tooltip_text(Some(text));
-                details.append(&label);
-            }
-        }
-        details
-    }
-
-    fn update(self: &Rc<Self>, edit: impl FnOnce(&mut Settings)) {
-        let mut settings = self.settings.get();
-        edit(&mut settings);
-        self.settings.set(settings);
-        let save = fs::create_dir_all(self.file.parent().unwrap())
-            .and_then(|_| fs::write(&self.file, serde_json::to_vec(&settings)?));
-        if let Err(error) = save {
-            eprintln!("保存设置失败：{error}");
-        }
-        self.render();
-    }
-
-    fn preferences(
-        self: &Rc<Self>,
-        surface: &gtk::Overlay,
-        window: &gtk::ApplicationWindow,
-    ) -> gtk::MenuButton {
-        let menu = gtk::MenuButton::builder()
-            .icon_name("emblem-system-symbolic")
-            .build();
-        menu.set_tooltip_text(Some("个性化"));
-        let popover = gtk::Popover::new();
-        let panel = gtk::Box::new(Orientation::Vertical, 8);
-        let options = self.settings.get();
-        let color = gtk::DropDown::from_strings(&COLORS.map(|(_, name, _)| name));
-        color.set_selected(options.surface as u32);
-        let view = self.clone();
-        let surface = surface.downgrade();
-        color.connect_selected_notify(move |button| {
-            let (style, _, class) = COLORS[button.selected() as usize];
-            if let Some(surface) = surface.upgrade() {
-                surface.set_css_classes(&["surface", class]);
-            }
-            view.update(|settings| settings.surface = style);
-        });
-        panel.append(&Label::new(Some("全局底色")));
-        panel.append(&color);
-        let toggles: [(&str, bool, fn(&mut Settings, bool)); 4] = [
-            ("周一为每周开始", options.monday_first, |s, b| {
-                s.monday_first = b
-            }),
-            ("显示农历", !options.hide_lunar, |s, b| {
-                s.hide_lunar = !b
-            }),
-            ("显示休班标记", !options.hide_badges, |s, b| {
-                s.hide_badges = !b
-            }),
-            ("法定节假日", !options.hide_holidays, |s, b| {
-                s.hide_holidays = !b
-            }),
-        ];
-        for (name, active, edit) in toggles {
-            let button = gtk::CheckButton::with_label(name);
-            button.set_active(active);
+    fn connect_windows(self: &Rc<Self>, app: &gtk::Application) {
+        for name in ["show", "toggle", "settings", "quit", "no-tray"] {
+            let action = gio::SimpleAction::new(name, Some(glib::VariantTy::STRING));
             let view = self.clone();
-            button.connect_toggled(move |b| view.update(|s| edit(s, b.is_active())));
-            panel.append(&button);
+            action.connect_activate(move |_, parameter| {
+                if let Some(token) = parameter.and_then(|p| p.str()).filter(|s| !s.is_empty()) {
+                    let window = if name == "settings" {
+                        &view.prefs.window
+                    } else {
+                        &view.window
+                    };
+                    window.set_startup_id(token);
+                }
+                match name {
+                    "quit" => view.quit(),
+                    "settings" => view.show_preferences(None),
+                    "toggle" if view.window.is_visible() => view.window.hide(),
+                    "no-tray" => {
+                        view.tray.take();
+                        view.show();
+                    }
+                    _ => view.show(),
+                }
+            });
+            app.add_action(&action);
         }
-        let load = Button::with_label("打开本地日历 (.ics)");
-        load.set_tooltip_text(Some("显示非重复的全天事件，本次运行有效"));
-        let clear = Button::with_label("移除本地日历");
-        clear.set_visible(false);
-        let view = self.clone();
-        clear.connect_clicked(move |button| {
-            view.ics.borrow_mut().clear();
-            button.set_visible(false);
-            view.render();
-        });
-        panel.append(&load);
-        panel.append(&clear);
-        let view = self.clone();
-        let parent = window.downgrade();
-        load.connect_clicked(move |_| {
-            let dialog = gtk::FileChooserNative::new(
-                Some("选择全天事件日历"),
-                parent.upgrade().as_ref(),
-                gtk::FileChooserAction::Open,
-                Some("打开"),
-                Some("取消"),
-            );
-            let filter = gtk::FileFilter::new();
-            filter.add_pattern("*.ics");
-            dialog.add_filter(&filter);
-            let view = view.clone();
-            let clear = clear.clone();
-            dialog.connect_response(move |dialog, response| {
-                if response == ResponseType::Accept {
-                    if let Some(path) = dialog.file().and_then(|file| file.path()) {
-                        match fs::read_to_string(path) {
-                            Ok(text) => {
-                                view.ics.replace(text);
-                                clear.set_visible(true);
-                                view.render();
-                            }
-                            Err(error) => eprintln!("读取日历失败：{error}"),
+        for window in [&self.window, &self.prefs.window] {
+            let weak = Rc::downgrade(self);
+            window.connect_is_active_notify(move |w| {
+                let Some(view) = weak.upgrade() else { return };
+                if !w.is_active() && view.tray.borrow().is_some() && !view.prefs.modal.get() {
+                    // GTK 在 X11 打开弹出菜单时会先短暂释放焦点。
+                    let target = w.clone();
+                    glib::idle_add_local_once(move || {
+                        if !target.is_active() {
+                            target.hide();
+                        }
+                    });
+                }
+            });
+            let keys = gtk::EventControllerKey::new();
+            keys.set_propagation_phase(gtk::PropagationPhase::Capture);
+            let target = window.downgrade();
+            keys.connect_key_pressed(move |_, key, _, _| {
+                if key == gdk::Key::Escape {
+                    if let Some(window) = target.upgrade() {
+                        if let Some(popup) = GtkWindowExt::focus(&window)
+                            .and_then(|w| w.ancestor(gtk::Popover::static_type()))
+                            .and_downcast::<gtk::Popover>()
+                        {
+                            popup.popdown();
+                        } else {
+                            window.close();
                         }
                     }
+                    return glib::Propagation::Stop;
                 }
-                dialog.destroy();
+                glib::Propagation::Proceed
             });
-            dialog.show();
+            window.add_controller(keys);
+        }
+        let weak = Rc::downgrade(self);
+        self.window.connect_close_request(move |window| {
+            if let Some(view) = weak.upgrade() {
+                if view.tray.borrow().is_none() {
+                    view.quit();
+                } else {
+                    window.hide();
+                }
+            }
+            glib::Propagation::Stop
         });
-        popover.set_child(Some(&panel));
-        menu.set_popover(Some(&popover));
-        menu
+        let system = gtk::Settings::default().unwrap();
+        for property in ["gtk-theme-name", "gtk-application-prefer-dark-theme"] {
+            let weak = Rc::downgrade(self);
+            system.connect_notify_local(Some(property), move |_, _| {
+                if let Some(view) = weak.upgrade() {
+                    ui::theme(&view.css, &view.settings.borrow().surface);
+                    view.tick(true);
+                }
+            });
+        }
+        let weak = Rc::downgrade(self);
+        gio::NetworkMonitor::default().connect_network_changed(move |_, online| {
+            if let Some(view) = weak.upgrade().filter(|_| online) {
+                view.sync();
+            }
+        });
+    }
+
+    fn quit(&self) {
+        if let Some(app) = self.window.application() {
+            app.quit();
+        }
+    }
+
+    fn show(self: &Rc<Self>) {
+        self.prefs.window.hide();
+        self.tick(false);
+        GtkWindowExt::set_focus(&self.window, None::<&gtk::Widget>);
+        self.select(self.today.get());
+        self.scroll.vadjustment().set_value(0.);
+        self.window.present();
+        self.sync();
+    }
+
+    fn tick(self: &Rc<Self>, redraw: bool) {
+        let clock = self.settings.borrow().clock();
+        let old = self.clock.replace(clock);
+        let changed = {
+            let settings = self.settings.borrow();
+            let clock = self.clock.borrow();
+            let changed = old.date != clock.date;
+            let icon = redraw || changed;
+            if icon
+                || old.tooltip != clock.tooltip
+                || (settings.tray.clock && old.text != clock.text)
+            {
+                if let Some(handle) = self.tray.borrow().as_ref() {
+                    tray::refresh(handle, &settings, &clock, icon);
+                }
+                self.prefs.update_clock(&clock);
+            }
+            changed
+        };
+        if changed {
+            let next = self.clock.borrow().date.parse().unwrap();
+            let previous = self.today.replace(next);
+            if self.selected.get() == previous {
+                self.selected.set(next);
+                if self.viewing.get() == previous.with_day(1).unwrap() {
+                    self.viewing.set(next.with_day(1).unwrap());
+                }
+            }
+            self.almanac();
+            self.render();
+            self.sync();
+            self.check_update(false);
+            self.prefs.update_date(&self.clock.borrow());
+        }
+    }
+
+    fn save(self: &Rc<Self>, edit: impl FnOnce(&mut Settings)) -> bool {
+        let mut settings = self.settings.borrow().clone();
+        edit(&mut settings);
+        if let Err(error) = settings.save(&self.dir) {
+            self.prefs
+                .feedback(&format!("保存失败，请检查本地存储后重试。{error}"), true);
+            return false;
+        }
+        let previous = self.settings.replace(settings);
+        let settings = self.settings.borrow();
+        if settings.surface != previous.surface {
+            ui::theme(&self.css, &settings.surface);
+        }
+        if settings.hide_holidays {
+            self.holiday.set(None);
+        }
+        if previous.hide_holidays && !settings.hide_holidays {
+            self.sync();
+        }
+        if previous.skip_updates && !settings.skip_updates {
+            self.check_update(false);
+        }
+        let redraw = settings.surface != previous.surface
+            || settings.tray.style != previous.tray.style
+            || settings.tray.clock != previous.tray.clock;
+        self.tick(redraw);
+        if self.window.is_visible() {
+            self.render();
+        }
+        true
     }
 }
