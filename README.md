@@ -2,20 +2,20 @@
 
 常驻系统托盘或菜单栏的中文桌面日历，支持 Windows、macOS 和 Linux。点击图标就能查看农历、放假调休和下个假期倒计时。
 
-**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.10 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.10) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
+**[下载最新版](https://github.com/Xunzi229/opencalendar/releases/latest)** · [v0.2.11 更新说明](https://github.com/Xunzi229/opencalendar/releases/tag/v0.2.11) · [反馈问题](https://github.com/Xunzi229/opencalendar/issues)
 
 ## 界面示例
 
-| 月历与假期倒计时 | 个性化设置 |
+| 月历与每日黄历 | 个性化设置 |
 | :---: | :---: |
-| ![月历中的农历、休班标记和假期倒计时](html/screenshots/calendar.png) | ![时区、每周起始日、农历和休班标记设置](html/screenshots/settings-appearance.png) |
+| ![月历中的今日标记、宜忌和假期倒计时](html/screenshots/calendar.png) | ![时区、每周起始日、农历和休班标记设置](html/screenshots/settings-appearance.png) |
 
 <details>
 <summary>查看更多截图</summary>
 
-| 放假安排与通知来源 | 元旦假期与订阅节日 |
+| 黄历服务 | 元旦假期与订阅节日 |
 | :---: | :---: |
-| ![展开数据来源查看放假通知和检查日期](html/screenshots/calendar-source.png) | ![2027 年元旦假期、补班日期和各地区订阅节日](html/screenshots/calendar-newyear.png) |
+| ![选择本地离线黄历或 TianAPI](html/screenshots/settings-almanac.png) | ![2027 年元旦假期、补班日期和各地区订阅节日](html/screenshots/calendar-newyear.png) |
 
 | 深色模式 | 软件更新 |
 | :---: | :---: |
@@ -37,7 +37,7 @@
 
 ## 常用功能
 
-- **放假调休**　「休」标记放假，「班」标记补班。中国大陆放假安排离线可查，联网后自动更新。点击「数据来源」可查看通知出处。可在「设置 → 节日订阅」中关闭法定节假日。
+- **放假调休**　当天优先显示「今」，其他日期用「休」标记放假、「班」标记补班。中国大陆放假安排离线可查，联网后自动更新。可在「设置 → 节日订阅」中关闭法定节假日。
 - **个性化**　在「设置 → 个性化」中选择全局底色，默认的渐变玻璃跟随系统深浅色。还可以设置每周起始日和时区，隐藏农历或休班标记。
 - **节日订阅**　点击月历下方的「订阅」，选择地区或粘贴日历链接。点击带彩色圆点的日期即可查看节日。
 - **菜单栏时钟（macOS）**　在「设置 → 个性化 → 菜单栏显示」中自定义日期和时间格式，可精确到秒。

@@ -1,6 +1,6 @@
 [package]
 name = "opencalendar"
-version = "0.2.10"
+version = "0.2.11"
 description = "Desktop Chinese calendar built with Tauri"
 license-file = "../LICENSE"
 edition = "2021"
