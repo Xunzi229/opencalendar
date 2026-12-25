@@ -27,6 +27,8 @@ const defaults = {
   weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
+  showAlmanac: true,
+  almanacSource: 'local',
   trayStyle: 'original',
   trayFormat: '',
   trayClock: false,
@@ -68,6 +70,13 @@ test('显示设置兼容旧数据、损坏缓存和无效字段', () => {
     parsePreferences('{"showLunar":false,"showBadges":"false"}'),
     { ...defaults, showLunar: false },
   )
+})
+
+test('黄历默认开启本地计算，无效数据源不影响显示开关', () => {
+  assert.deepEqual(parsePreferences('{"showAlmanac":"false","almanacSource":"unknown"}'), defaults)
+  assert.deepEqual(parsePreferences('{"showAlmanac":false,"almanacSource":42}'), {
+    ...defaults, showAlmanac: false,
+  })
 })
 
 test('旧配置默认自动检查更新，关闭后保留选择', () => {
@@ -151,8 +160,9 @@ test('单项设置保留其他选项，保存成功才广播更新', () => {
     savePreferences(tray)
     assert.deepEqual(readPreferences(), { ...defaults, ...tray, showLunar: false })
     assert.deepEqual(notifications, ['calendar-preferences-changed'])
-    savePreferences({ showBadges: false })
-    const saved = { ...defaults, ...tray, showLunar: false, showBadges: false }
+    const display = { showBadges: false, showAlmanac: false, almanacSource: 'tianapi' }
+    savePreferences(display)
+    const saved = { ...defaults, ...tray, showLunar: false, ...display }
     assert.deepEqual(readPreferences(), saved)
     assert.equal(notifications.length, 2)
     globalThis.window.localStorage.setItem = () => {

@@ -7,6 +7,18 @@ const {
   buildMonthDays, getCountdown, getLunarDate, parseDate, calendarForDate, calendarClock, syncCalendarDate, formatHolidayRange,
 } = await loadRenderer('calendar')
 const { holidayRangesByYear } = await loadRenderer('holidayData')
+const { getLocalAlmanac } = await loadRenderer('localAlmanac')
+
+test('离线黄历按选中日期计算宜忌，干支与生肖在春节切换', () => {
+  const eve = getLocalAlmanac(2026, 2, 16)
+  assert.equal(eve.ganzhiYear, '乙巳年')
+  assert.equal(eve.zodiac, '蛇')
+  const newYear = getLocalAlmanac(2026, 2, 17)
+  assert.equal(newYear.ganzhiYear, '丙午年')
+  assert.equal(newYear.zodiac, '马')
+  assert.match(newYear.good, /祭祀/)
+  assert.equal(newYear.bad, '嫁娶 入宅')
+})
 
 test('同一时刻按所选时区跨年，正确处理夏令时和非整点偏移', () => {
   const instant = new Date('2026-12-31T19:00:42Z')

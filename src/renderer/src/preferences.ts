@@ -11,6 +11,8 @@ export interface CalendarPreferences {
   weekStart: WeekStart
   showLunar: boolean
   showBadges: boolean
+  showAlmanac: boolean
+  almanacSource: 'local' | 'tianapi'
   trayStyle: TrayStyle
   trayFormat: string
   trayClock: boolean
@@ -29,6 +31,8 @@ export const defaultPreferences: CalendarPreferences = {
   weekStart: 'sunday',
   showLunar: true,
   showBadges: true,
+  showAlmanac: true,
+  almanacSource: 'local',
   trayStyle: 'original',
   trayFormat: '',
   trayClock: false,
@@ -71,6 +75,8 @@ export function parsePreferences(raw: string | null): CalendarPreferences {
         typeof record.showLunar === 'boolean' ? record.showLunar : true,
       showBadges:
         typeof record.showBadges === 'boolean' ? record.showBadges : true,
+      showAlmanac: record.showAlmanac !== false,
+      almanacSource: record.almanacSource === 'tianapi' ? 'tianapi' : 'local',
       trayStyle: trayStyle === 'day' || trayStyle === 'monthDay' || trayStyle === 'weekday'
         ? trayStyle : 'original',
       trayFormat: typeof trayFormat === 'string' && trayFormat.length <= 32 ? trayFormat : '',

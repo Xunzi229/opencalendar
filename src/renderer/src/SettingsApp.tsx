@@ -42,7 +42,8 @@ export function SettingsApp(): React.ReactElement {
   const [subscriptionBusy, setSubscriptionBusy] = useState(false)
   const preferences = usePreferences()
   const { windowBackground } = preferences
-  const { timeZone, holidaysEnabled } = preferences
+  const { timeZone, holidaysEnabled, showAlmanac, almanacSource } = preferences
+  const tianApiEnabled = showAlmanac && almanacSource === 'tianapi'
   const holidaySource = useHolidayData(holidaysEnabled)
   const update = useUpdate()
   const [clock, setClock] = useState(() => calendarClock(new Date(), timeZone))
@@ -195,11 +196,15 @@ export function SettingsApp(): React.ReactElement {
   }, [])
 
   useEffect(() => {
+    if (!tianApiEnabled) {
+      setKeyVisible(false)
+      return
+    }
     void loadApiKey()
     return () => {
       ++keyRequest.current
     }
-  }, [loadApiKey])
+  }, [tianApiEnabled, loadApiKey])
 
   function updatePreference(patch: Partial<CalendarPreferences>): void {
     try {
@@ -565,11 +570,52 @@ export function SettingsApp(): React.ReactElement {
             <div className="settings-intro">
               <SettingsIcon name="almanac" />
               <div>
-                <h2>每日黄历</h2>
+                <h2 id="almanac-label">显示每日黄历</h2>
                 <p>在日期详情中查看宜忌、干支和生肖。</p>
               </div>
+              <button
+                type="button"
+                className="settings-switch"
+                role="switch"
+                aria-labelledby="almanac-label"
+                aria-checked={showAlmanac}
+                disabled={busy}
+                onClick={() => updatePreference({ showAlmanac: !showAlmanac })}
+              >
+                <span />
+              </button>
             </div>
+            {showAlmanac && (
+              <section className="settings-group settings-toggle-row">
+                <strong>数据源</strong>
+                <div className="week-start" role="group" aria-label="黄历数据源">
+                  <button
+                    type="button"
+                    aria-pressed={almanacSource === 'local'}
+                    disabled={busy}
+                    onClick={() => updatePreference({ almanacSource: 'local' })}
+                  >
+                    本地离线
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={tianApiEnabled}
+                    aria-expanded={tianApiEnabled}
+                    aria-controls="tianapi-settings"
+                    onClick={() => updatePreference({ almanacSource: 'tianapi' })}
+                  >
+                    TianAPI
+                  </button>
+                </div>
+              </section>
+            )}
+            {preferenceMessage && <p role="alert" className="settings-feedback" data-status="error">{preferenceMessage}</p>}
+            {showAlmanac && almanacSource === 'local' && (
+              <p className="settings-footnote">在本机计算黄历，无需联网或填写密钥。</p>
+            )}
             <form
+              id="tianapi-settings"
+              hidden={!tianApiEnabled}
               className="settings-group"
               aria-busy={busy || keyLoading}
               onSubmit={(event) => {
@@ -647,9 +693,6 @@ export function SettingsApp(): React.ReactElement {
                 </p>
               )}
             </form>
-            <p className="settings-footnote">
-              农历、法定假期和节日订阅无需密钥。
-            </p>
           </div>
           <div
             className="settings-page settings-about"
@@ -672,7 +715,7 @@ export function SettingsApp(): React.ReactElement {
               {([
                 ['lunar', '农历月历', '公历与农历，一眼可见'],
                 ['subscriptions', '节日订阅', '按地区或日历链接添加'],
-                ['almanac', '黄历宜忌', '按需连接黄历服务'],
+                ['almanac', '黄历宜忌', '本地计算或在线查询'],
                 ['tray', '托盘常驻', '需要时，随手打开'],
               ] as const).map(([icon, title, description]) => (
                 <div className="settings-feature" key={title}>

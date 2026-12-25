@@ -410,11 +410,7 @@ svg {
   color: var(--calendar-faded-text);
 }
 .day-cell.is-today {
-  background:
-    radial-gradient(ellipse 60% 24% at 43% 0, #ffffff85, transparent),
-    radial-gradient(circle at 28% 14%, #f43f51, #cd1539 70%, #ed3753);
-  box-shadow: 0 4px 10px -1px #da244c52, inset 0 1px 2px #ffffffdb, inset 0 -2px 3px #ff9aa68a;
-  color: #fff;
+  color: var(--calendar-blue);
 }
 .day-cell.is-today .lunar-text {
   color: inherit;
@@ -448,9 +444,13 @@ svg {
   color: var(--calendar-muted-text);
   background: var(--calendar-muted-surface);
 }
-.is-today .day-badge, .is-selected .day-badge {
+.is-selected:not(.is-today) .day-badge {
   background: var(--calendar-surface);
   box-shadow: 0 0 0 1px var(--calendar-border);
+}
+.badge-today {
+  background: var(--calendar-blue);
+  color: var(--calendar-surface);
 }
 .detail-panel {
   margin: 0 14px;
@@ -1040,6 +1040,12 @@ svg {
 .settings-intro .settings-icon {
   width: 32px;
   height: 32px;
+}
+.settings-intro .settings-switch {
+  margin-left: auto;
+}
+#tianapi-settings {
+  margin-top: 14px;
 }
 .settings-key {
   position: relative;

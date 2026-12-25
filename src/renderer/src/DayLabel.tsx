@@ -7,7 +7,8 @@ export function DayLabel({ day, preferences }: {
 }) {
   return (
     <>
-      {preferences.showBadges && day.badge && (
+      {day.isToday && <span className="day-badge badge-today" aria-hidden="true">今</span>}
+      {!day.isToday && preferences.showBadges && day.badge && (
         <span className={`day-badge badge-${day.badge}`}>
           {badgeText(day.badge)}
         </span>

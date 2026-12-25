@@ -53,7 +53,7 @@ const daySteps: Record<string, number> = {
 
 export function CalendarApp(): React.ReactElement {
   const preferences = usePreferences()
-  const { timeZone, holidaysEnabled } = preferences
+  const { timeZone, holidaysEnabled, showAlmanac, almanacSource } = preferences
   const sources = useSubscriptions()
   const yearMenuRef = useRef<HTMLDivElement | null>(null)
   const yearScrollAnchorRef = useRef<{ height: number; top: number } | null>(
@@ -82,8 +82,9 @@ export function CalendarApp(): React.ReactElement {
     start: todayYear - 10,
     end: todayYear + 10,
   })
+  const tianApiEnabled = showAlmanac && almanacSource === 'tianapi'
+  const [localAlmanac, setLocalAlmanac] = useState<typeof import('./localAlmanac')>()
   const [loadedAlmanac, setLoadedAlmanac] = useState<AlmanacRecord | null>(null)
-  const almanacRecord = loadedAlmanac?.date === selectedDateKey ? loadedAlmanac : null
   const [almanacRevision, setAlmanacRevision] = useState(0)
 
   const { trayStyle, trayFormat, trayClock, trayClockFormat, windowBackground, dark } = preferences
@@ -227,6 +228,12 @@ export function CalendarApp(): React.ReactElement {
   }, [selected.year, viewYear, holidayMap, todayYear, todayMap, availableYears])
   const selectedSchedule = selectedHolidayMap[selectedDateKey]
   const missingSchedule = holidaySource && !availableYears[selected.year]?.length && !selectedSchedule
+  const onlineRecord = tianApiEnabled && loadedAlmanac?.date === selectedDateKey ? loadedAlmanac : null
+  const almanacRecord = useMemo(() => {
+    if (!showAlmanac) return null
+    if (almanacSource === 'tianapi') return onlineRecord
+    return localAlmanac?.getLocalAlmanac(selected.year, selected.month, selected.day)
+  }, [showAlmanac, almanacSource, onlineRecord, localAlmanac, selected])
   const selectedLunar = selected.lunar
   const selectedText = getDisplayText(selectedDateKey, selectedSchedule)
   const occasion = selectedSchedule?.kind === 'holiday'
@@ -299,6 +306,16 @@ export function CalendarApp(): React.ReactElement {
   }, [holidaysEnabled, selectedHoliday])
 
   useEffect(() => {
+    if (showAlmanac && almanacSource === 'local' && !localAlmanac) {
+      void import('./localAlmanac').then(setLocalAlmanac)
+    }
+  }, [showAlmanac, almanacSource, localAlmanac])
+
+  useEffect(() => {
+    if (!tianApiEnabled) {
+      setLoadedAlmanac(null)
+      return
+    }
     let cancelled = false
 
     const unsubscribe = desktopApi.onAlmanacUpdated((record) => {
@@ -328,7 +345,7 @@ export function CalendarApp(): React.ReactElement {
       cancelled = true
       unsubscribe()
     }
-  }, [selectedDateKey, selectedIsToday, almanacRevision])
+  }, [tianApiEnabled, selectedDateKey, selectedIsToday, almanacRevision])
 
   useEffect(() => {
     const preventContextMenu = (event: MouseEvent): void => {
@@ -658,8 +675,8 @@ export function CalendarApp(): React.ReactElement {
               <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
                 <path d="M17.2 12.3A7.7 7.7 0 0 1 7.7 2.8a7.7 7.7 0 1 0 9.5 9.5Z" />
               </svg>
-              {almanacRecord?.lunarMonthLabel || selectedLunar.month}
-              {almanacRecord?.lunarDayLabel || selectedLunar.day}
+              {onlineRecord?.lunarMonthLabel || selectedLunar.month}
+              {onlineRecord?.lunarDayLabel || selectedLunar.day}
             </span>
           </div>
           {(missingSchedule || almanacRecord) && (
